@@ -1,4 +1,4 @@
-# AGENTS.md — Hermes Router website
+# AGENTS.md — Hermes Router website (`hermes-doc`)
 
 This repository is the public website. It does not contain gateway code, and it must not modify `hermes-router` or `hermes-core`.
 
@@ -32,9 +32,13 @@ Chromium is reused from `~/Library/Caches/ms-playwright`; set `CHROME_PATH` if n
 
 - Follow `hermes-router/docs/TERMS.md`: provider, credential, upstream model, platform model, routing rule, API key, wallet, top-up, payment order, redeem code. Chinese pages must not use 供应商 / 凭据 / 优惠码 / 商品订单 / 虚拟模型.
 - Do not add performance numbers, benchmarks, SLA claims or competitor superiority claims without a source. The comparison table is design trade-offs, not a benchmark.
-- The product is `0.0.1` pre-release. Do not imply 1.0 or “production-complete”.
+- The product is pre-release. `docs/.vitepress/data/site.ts` holds the version and must equal the latest released `hermes-router` version (`[workspace.package].version`). Do not imply 1.0 or “production-complete”.
 - Known limits are documented on purpose: `least_cost` / `fill_first` behavior, `retired` state, refresh-token semantics, single-instance SQLite, no per-key quota/model/IP allowlist, no key/password import.
 
 ## Git
 
-`main` only. Stage named files. Do not force-push or rewrite published history. The website repo has no remote in this workspace; pushing requires an explicit remote and authorization.
+- This repository is `lioisme/hermes-doc` (formerly named `hermes-web`; the name `hermes-web` now belongs to the web console repository). Its remote is `ssh://git@ssh.github.com:443/lioisme/hermes-doc.git`, and it lives in the Hermes family directory next to `hermes-router/`.
+- Commit identity is the owner's and nobody else's: `user.name` must be `lioisme` and `user.email` `lioisme@users.noreply.github.com` (global Git config). Never pass `-c user.name`/`-c user.email` or `--author`, never set `GIT_AUTHOR_*`/`GIT_COMMITTER_*`, never write repository-level identity config. If `git config user.email` is not the owner's, stop and ask.
+- Enable the hooks once per clone: `git config core.hooksPath .githooks`. `.githooks/commit-msg` rejects any commit whose author or committer is not the owner; the CI `identity` job rejects the same on every push.
+- Work on `dev`. Every push to `main` deploys the site to GitHub Pages (`deploy.yml`), so `main` receives merges from `dev` only after the CI run is green and only when the owner asks for the merge. Nobody commits to or pushes `main` directly.
+- Stage named files. Do not force-push or rewrite published history.
