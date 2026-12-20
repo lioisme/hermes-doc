@@ -1,6 +1,6 @@
 ---
 title: Routing & failover
-description: Platform models, upstream models, route legs, six selection strategies, four attempt policies, persistent credential health and the current limits.
+description: Platform models, upstream models, route legs, two routing policies, three credential policies, persistent credential health and the current limits.
 ---
 
 # Routing & failover
@@ -11,11 +11,11 @@ Routing answers one question: given a platform model and a request, which upstre
 
 ```text
 platform model (what callers ask for)
-  └─ route leg (priority, weight, active)
+  └─ route leg (position, priority, weight, active)
        └─ upstream model (the wire ID sent upstream)
-            └─ provider (driver, base URL, config)
+            └─ provider (driver, base URL, config, credential policy)
                  ├─ endpoint (base URL + protocol scope)
-                 └─ credential (upstream API key)
+                 └─ credential (upstream API key; priority, weight, position)
 ```
 
 | Term | Meaning |
@@ -23,37 +23,36 @@ platform model (what callers ask for)
 | **Provider** | A configured upstream connection: driver, base URL and credentials. |
 | **Upstream model** | The model ID sent to the provider, for example `agnes-2.0-flash`. |
 | **Platform model** | The model name your callers use, with prices and routes. |
-| **Route leg** | A link from a platform model to an upstream model, with weight and priority. |
+| **Route leg** | A link from a platform model to an upstream model, with a position, a priority and a weight. |
 | **Endpoint** | A provider-side base URL scoped to one or more protocols. |
-| **Credential** | A provider credential. Its health is persisted. |
+| **Credential** | A provider credential. It carries a priority, a weight and a position for its provider's credential policy, and its health is persisted. |
 
 A platform model can have many legs. A leg can point to the same upstream model through different providers. The candidate order is built from active legs, then active upstream models, providers and endpoints.
 
-## Six selection strategies
+## Two routing policies
 
-| Strategy | Current behavior |
+Upstream models never report whether they are busy or idle. The platform model asks its legs in the order its routing policy gives, and moves to the next leg as soon as the current one refuses.
+
+| Policy | Order |
 |---|---|
-| `priority_weight` (default) | Group active legs by ascending priority; inside a priority layer, smooth weighted round-robin picks the first leg; remaining legs in the layer are fallbacks. |
-| `weighted_round_robin` | Treat all active legs as one layer; smooth weighted round-robin picks the first. |
-| `failover` | Pure `(priority ASC, weight DESC)` order. No rotation state. |
-| `random` | Weighted random pick for the first leg; the rest follow the cyclic order starting at the picked leg. |
-| `least_inflight` | Ascending in-flight count, stable for ties. |
-| `least_cost` | SWRR order, then a stable ascending price sort. |
+| `ordered` (default) | Legs in their explicit position, smallest first; legs at the same position by creation order. The first leg that accepts serves the request; a refusal hands over to the next one. |
+| `weighted` | Legs grouped by ascending priority; inside each priority layer, smooth weighted round-robin picks the first leg by weight, and the remaining legs of the layer are fallbacks. Lower layers are only asked when every higher layer refused. |
 
-::: warning Current limits
-`least_cost` uses the platform model’s price for every leg. When all legs of a platform model share that price, the effective order equals SWRR. This is a current price-book limitation, not a hidden switch.
-:::
+`ordered` is the answer to "primary, then backup, then backup of the backup": the order is what you see in the console and it never rotates. `weighted` spreads traffic across legs that should share the work; set equal weights for an even split.
 
-## Attempt policies
+Six policy names from earlier versions (`priority_weight`, `weighted_round_robin`, `failover`, `random`, `least_inflight`, `least_cost`) are retired. Rows that still carry one keep a defined meaning: `failover` and `least_cost` run as `ordered`, the other four run as `weighted`.
 
-The attempt policy decides how credentials and endpoints are combined inside a chosen route leg.
+## Three credential policies
 
-| Policy | Sequence |
+Inside the provider of a chosen leg, the credential policy decides which credential is tried first. Credentials are ranked by priority (higher first), then position. Each credential walks every endpoint by priority before the next credential is used, and the list is cut at `upstream_attempt_cap`.
+
+| Policy | First credential |
 |---|---|
-| `credential_major` (default) | Exhaust keys from the rotation start; for each key, walk endpoints by priority. |
-| `round_robin_endpoint_major` | Endpoints first: walk all keys for one endpoint, then move to the next endpoint. |
-| `weighted_random` | Rotate the endpoint list by a random head, then run the normal key-major loop over that rotated list. |
-| `fill_first` | Key-major: one key drains all endpoints before the next key. It currently emits the same sequence as `credential_major`; the separate policy kind exists, but there is no behavioral difference yet. |
+| `rotate` (default) | Starts each request at a cursor that advances once per request, so load spreads evenly across credentials. |
+| `ordered` | Always the highest-ranked credential. Deterministic primary/backup behaviour. |
+| `weighted` | Smooth weighted round-robin by weight inside the top priority layer. Lower-priority credentials are only used when every higher-priority credential refused. |
+
+Four policy names from earlier versions (`credential_major`, `round_robin_endpoint_major`, `weighted_random`, `fill_first`) are retired and all run as `rotate`.
 
 ## Credential health
 
@@ -99,8 +98,6 @@ In-process circuit breaking is a second layer. Demotion writes one of three cove
 
 ## Known gaps
 
-- `least_cost` is not yet differentiated per route leg; all legs of a platform model share one price.
-- `fill_first` and `credential_major` currently produce the same key-major attempt sequence.
 - No horizontal scaling: routing state and SQLite are process-local / single-writer.
 
 These gaps are listed so you can plan around them. They are not promised behavior.

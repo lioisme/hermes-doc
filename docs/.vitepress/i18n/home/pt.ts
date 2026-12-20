@@ -7,7 +7,7 @@ export const pt: HomeCopy = {
   lead: 'O Hermes Router coloca uma API compatível com OpenAI à frente de 12 drivers de provedores próprios (14 nomes registados) — com faturação por carteira impossível de contornar, chaves por utilizador e encaminhamento auditável. Um único binário Rust. Consola incluída.',
   ctaPrimary: 'Começar em 5 minutos',
   ctaSecondary: 'Abrir a demonstração ao vivo',
-  meta: 'v0.0.1 · AGPL-3.0-only · Linux · macOS · Windows · Android',
+  meta: 'v0.0.3 · AGPL-3.0-only · Linux · macOS · Windows · Android',
   diagram: {
     clients: ['OpenAI SDK', 'Claude Code', 'Gemini SDK', 'Codex'],
     providers: ['OpenAI', 'Anthropic', 'Gemini', 'DeepSeek', 'Moonshot', 'Custom'],
@@ -17,7 +17,7 @@ export const pt: HomeCopy = {
     { value: '1', label: 'binário' },
     { value: '12', label: 'drivers próprios' },
     { value: '4', label: 'protocolos' },
-    { value: '6', label: 'estratégias' },
+    { value: '2 + 3', label: 'encaminhamento + credenciais' },
     { value: '8', label: 'alvos' },
   ],
   problem: {
@@ -63,7 +63,7 @@ export const pt: HomeCopy = {
       {
         icon: 'routing',
         title: 'Encaminhamento com memória',
-        body: 'Seis estratégias, failover por endpoint e saúde das credenciais que sobrevive a reinícios.',
+        body: 'Duas políticas de encaminhamento e três políticas de credenciais, failover por endpoint e saúde das credenciais que sobrevive a reinícios.',
       },
       {
         icon: 'console',
@@ -109,7 +109,7 @@ export const pt: HomeCopy = {
     kicker: 'Dentro da consola',
     title: 'A superfície do operador, não uma maquete.',
     lead: 'Páginas de administração reais da implementação ao vivo: utilização, faturação, triagem global, modelos e drivers.',
-    note: 'Utilização, faturação, utilização global e modelos vêm da consola de produção; os valores sensíveis estão mascarados. O ecrã de drivers vem de uma compilação local do código 0.0.1 atual, pelo que lista apenas os drivers incluídos.',
+    note: 'Utilização, faturação, utilização global e modelos vêm da consola de produção; os valores sensíveis estão mascarados. O ecrã de drivers vem de uma compilação local do código 0.0.3 atual, pelo que lista apenas os drivers incluídos.',
     tabs: ['Visão de utilização', 'Faturação', 'Utilização global', 'Gestão de modelos', 'Drivers de provedores'],
     captions: [
       'Pedidos, taxa de sucesso, volume de tokens, mapa de atividade e tendência do utilizador com sessão iniciada.',
@@ -137,7 +137,7 @@ export const pt: HomeCopy = {
     kicker: 'Encaminhamento e failover',
     title: 'Quando um provedor tem um mau dia.',
     lead: 'Peso, prioridade e saúde são preocupações distintas. Uma credencial em arrefecimento não é um pedido falhado.',
-    strategiesTitle: 'Seis estratégias de seleção',
+    strategiesTitle: 'Duas políticas de encaminhamento, três políticas de credenciais',
     statesTitle: 'Saúde das credenciais, persistida',
     states: [
       { name: 'active', body: 'Serviço normal; cada sucesso é também uma verificação de saúde.' },
@@ -170,7 +170,7 @@ export const pt: HomeCopy = {
       { label: 'Runtime', hermes: 'Um binário Rust; consola incorporada em tempo de compilação', typical: 'Serviço Go com consola web e base de dados externa' },
       { label: 'Dados', hermes: 'SQLite, escritor único, uma instância suportada', typical: 'SQLite, MySQL ou PostgreSQL; vários nós possível' },
       { label: 'Faturação', hermes: 'Reservas na carteira, micro-USD, livro-razão de partidas dobradas, verificações de conservação', typical: 'Contadores de quota e planos de subscrição' },
-      { label: 'Encaminhamento', hermes: 'Seis estratégias e saúde persistente das credenciais', typical: 'Prioridade e peso dos canais com novas tentativas' },
+      { label: 'Encaminhamento', hermes: 'Encaminhamento ordenado ou ponderado, três políticas de credenciais, saúde persistente das credenciais', typical: 'Prioridade e peso dos canais com novas tentativas' },
       { label: 'Protocolos', hermes: 'Quatro dialetos nativos de entrada; passagem de bytes no mesmo protocolo', typical: 'Retransmissão multi-protocolo' },
       { label: 'Operações', hermes: 'Saúde, prontidão, métricas, registos estruturados, migração offline', typical: 'Registos e painéis na interface de administração' },
       { label: 'Implementação', hermes: '8 alvos, incluindo musl estático e um módulo Magisk', typical: 'Docker Compose + base de dados/Redis externa' },

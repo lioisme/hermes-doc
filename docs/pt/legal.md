@@ -40,7 +40,7 @@ O próprio software do gateway não tem telemetria nem plano de controlo alojado
 
 ## Exatidão do conteúdo
 
-A documentação descreve a versão `0.0.1` a 2026-12-07. As capacidades públicas mudam; quando uma página e o código discordam, o código do repositório é autoritativo; `docs/API.md` é um documento complementar. O site lista deliberadamente as limitações conhecidas em vez de as atenuar.
+A documentação descreve a versão `0.0.3` a 2026-12-21. As capacidades públicas mudam; quando uma página e o código discordam, o código do repositório é autoritativo; `docs/API.md` é um documento complementar. O site lista deliberadamente as limitações conhecidas em vez de as atenuar.
 
 ## Segurança
 

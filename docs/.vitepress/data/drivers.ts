@@ -23,12 +23,10 @@ export const DRIVERS: DriverRow[] = [
 ]
 
 export const ROUTING_STRATEGIES = [
-  'priority_weight',
-  'weighted_round_robin',
-  'failover',
-  'random',
-  'least_inflight',
-  'least_cost',
+  'ordered',
+  'weighted',
 ] as const
+
+export const CREDENTIAL_POLICIES = ['rotate', 'ordered', 'weighted'] as const
 
 export const CREDENTIAL_STATES = ['active', 'cooling', 'disabled', 'retired'] as const

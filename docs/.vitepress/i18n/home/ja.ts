@@ -7,7 +7,7 @@ export const ja: HomeCopy = {
   lead: 'Hermes Router は、12 のファーストパーティプロバイダードライバー（14 登録名）の前にひとつの OpenAI 互換 API を置きます。回避できないウォレット課金、ユーザー別の API キー、監査できるルーティングを備えています。Rust 製の単一バイナリで、コンソールも同梱です。',
   ctaPrimary: '5 分で始める',
   ctaSecondary: 'ライブデモを開く',
-  meta: 'v0.0.1 · AGPL-3.0-only · Linux · macOS · Windows · Android',
+  meta: 'v0.0.3 · AGPL-3.0-only · Linux · macOS · Windows · Android',
   diagram: {
     clients: ['OpenAI SDK', 'Claude Code', 'Gemini SDK', 'Codex'],
     providers: ['OpenAI', 'Anthropic', 'Gemini', 'DeepSeek', 'Moonshot', 'Custom'],
@@ -17,7 +17,7 @@ export const ja: HomeCopy = {
     { value: '1', label: 'バイナリ' },
     { value: '12', label: 'ファーストパーティドライバー' },
     { value: '4', label: '入口プロトコル' },
-    { value: '6', label: 'ルーティング戦略' },
+    { value: '2 + 3', label: 'ルーティング + 認証情報ポリシー' },
     { value: '8', label: 'リリースターゲット' },
   ],
   problem: {
@@ -63,7 +63,7 @@ export const ja: HomeCopy = {
       {
         icon: 'routing',
         title: '記憶するルーティング',
-        body: '6 つの戦略、エンドポイント単位のフェイルオーバー、再起動を越えて残る認証情報の健全性。',
+        body: '2 つのルーティングポリシーと 3 つの認証情報ポリシー、エンドポイント単位のフェイルオーバー、再起動を越えて残る認証情報の健全性。',
       },
       {
         icon: 'console',
@@ -109,7 +109,7 @@ export const ja: HomeCopy = {
     kicker: 'コンソールの中',
     title: '運用者の画面。モックアップではありません。',
     lead: '本番デプロイの実際の管理画面：使用量、請求、全体トリアージ、モデル、ドライバー。',
-    note: '使用量・課金・全体使用量・モデルは本番コンソールから取得し、機密値はマスクしています。ドライバー画面は現行 0.0.1 ソースのローカルビルドで、同梱ドライバーのみを表示します。',
+    note: '使用量・課金・全体使用量・モデルは本番コンソールから取得し、機密値はマスクしています。ドライバー画面は現行 0.0.3 ソースのローカルビルドで、同梱ドライバーのみを表示します。',
     tabs: ['使用量概要', '請求', '全体使用量', 'モデル管理', 'プロバイダードライバー'],
     captions: [
       'ログイン中ユーザーのリクエスト数、成功率、トークン量、アクティビティヒートマップと推移。',
@@ -137,7 +137,7 @@ export const ja: HomeCopy = {
     kicker: 'ルーティングとフェイルオーバー',
     title: 'プロバイダーが不調な日。',
     lead: '重み、優先度、健全性は別々の関心事です。冷却中の認証情報は、失敗したリクエストではありません。',
-    strategiesTitle: '6 つの選択戦略',
+    strategiesTitle: '2 つのルーティングポリシー、3 つの認証情報ポリシー',
     statesTitle: '永続化される認証情報の健全性',
     states: [
       { name: 'active', body: '通常稼働。成功するたびに健全性も更新されます。' },
@@ -170,7 +170,7 @@ export const ja: HomeCopy = {
       { label: 'ランタイム', hermes: 'Rust の単一バイナリ。コンソールはコンパイル時に埋め込み', typical: 'Go サービス + Web コンソール + 外部データベース' },
       { label: 'データ', hermes: 'SQLite、単一ライター、サポートされる 1 インスタンス', typical: 'SQLite、MySQL、PostgreSQL。マルチノードも可能' },
       { label: '課金', hermes: 'ウォレットの保留、micro-USD、複式簿記の台帳、守恒チェック', typical: 'クォータカウンターとサブスクリプションプラン' },
-      { label: 'ルーティング', hermes: '6 つの戦略と永続的な認証情報の健全性', typical: 'チャネルの優先度と重み、再試行付き' },
+      { label: 'ルーティング', hermes: '順序または重み付きルーティング、3 つの認証情報ポリシー、永続的な認証情報の健全性', typical: 'チャネルの優先度と重み、再試行付き' },
       { label: 'プロトコル', hermes: '4 つのネイティブ入口方言。同一プロトコルはバイト単位でパススルー', typical: 'マルチプロトコルリレー' },
       { label: '運用', hermes: 'ヘルス、レディネス、メトリクス、構造化ログ、オフラインマイグレーション', typical: '管理 UI のログとダッシュボード' },
       { label: 'デプロイ', hermes: '静的 musl と Magisk モジュールを含む 8 ターゲット', typical: 'Docker Compose + 外部 DB/Redis' },

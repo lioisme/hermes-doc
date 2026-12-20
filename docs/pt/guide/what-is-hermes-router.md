@@ -24,7 +24,7 @@ Não é um provedor de modelos, não é um SaaS alojado e não é um balanceador
 | Entrada | OpenAI Chat Completions, OpenAI Responses, Anthropic Messages e dialetos Gemini |
 | Invoker | O único caminho para uma chamada upstream: autenticar → reservar saldo → encaminhar → chamar → medir → liquidar |
 | Provedores | 12 crates de drivers próprios (14 nomes registados), incluindo um driver `custom` para qualquer upstream compatível com OpenAI |
-| Encaminhamento | Seis estratégias de seleção, failover por endpoint e saúde persistente das credenciais |
+| Encaminhamento | Duas políticas de encaminhamento e três políticas de credenciais, failover por endpoint e saúde persistente das credenciais |
 | Carteira | Saldos inteiros em micro-USD, reservas, livro-razão de partidas dobradas e verificações de conservação |
 | Consola | Vue 3 + shadcn-vue, incorporada em tempo de compilação, claro/escuro, cinco idiomas |
 
@@ -32,24 +32,25 @@ Não é um provedor de modelos, não é um SaaS alojado e não é um balanceador
 
 | Item | Valor |
 |---|---|
-| Versão atual | `0.0.1` — primeira versão pública |
+| Versão atual | `0.0.3` — primeira versão pública |
 | Licença | AGPL-3.0-only |
 | Runtime | Rust, rustls, SQLite, interface Web incorporada |
 | Anfitriões suportados | Linux, macOS, Windows, Android (incluindo Magisk) |
 | Armazenamento de dados | Uma base de dados SQLite, escritor único; uma instância suportada |
 | Protocolos de entrada | 4 |
 | Crates de drivers integrados | 12 (14 nomes registados) |
-| Estratégias de encaminhamento | 6 |
+| Políticas de encaminhamento | 2 |
+| Políticas de credenciais | 3 |
 | Idiomas da consola | English, 简体中文, 日本語, 한국어, Português |
 
 ## Estado, com honestidade
 
-Esta é a **primeira versão pública 0.0.1**. O caminho principal dos pedidos, o livro-razão de faturação, a consola e os alvos de distribuição estão implementados e testados, mas o projeto não reivindica estar completo para produção.
+Esta é a **primeira versão pública 0.0.3**. O caminho principal dos pedidos, o livro-razão de faturação, a consola e os alvos de distribuição estão implementados e testados, mas o projeto não reivindica estar completo para produção.
 
 Dois limites são importantes antes de colocar em produção:
 
 - **Só uma instância é suportada.** O SQLite tem um escritor único e o processo assume um lease de ficheiro. A operação multi-nó ainda não é suportada.
-- **Algumas opções anunciadas ainda estão a estabilizar.** `least_cost` resolve atualmente para seleção ponderada quando as pernas da rota partilham um preço, e `fill_first` gera a mesma sequência de tentativas que `credential_major`. Consulte [Encaminhamento e failover](./../concepts/routing.md) para a semântica atual.
+- **Algumas opções anunciadas estiveram a estabilizar.** As versões anteriores listavam seis estratégias de encaminhamento e quatro políticas de tentativa; quatro das estratégias e as quatro políticas eram quase duplicadas e foram reformadas na 0.0.3. As linhas com um nome reformado mantêm um significado definido. Consulte [Encaminhamento e failover](./../concepts/routing.md) para a semântica atual.
 
 As [FAQ](./../reference/faq.md) listam o resto das limitações conhecidas.
 

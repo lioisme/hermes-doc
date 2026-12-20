@@ -7,7 +7,7 @@ export const en: HomeCopy = {
   lead: 'Hermes Router puts one OpenAI-compatible API in front of 12 first-party provider drivers (14 registered names) — with wallet billing that cannot be bypassed, per-user keys, and routing you can audit. One Rust binary. Console included.',
   ctaPrimary: 'Start in 5 minutes',
   ctaSecondary: 'Open the live demo',
-  meta: 'v0.0.1 · AGPL-3.0-only · Linux · macOS · Windows · Android',
+  meta: 'v0.0.3 · AGPL-3.0-only · Linux · macOS · Windows · Android',
   diagram: {
     clients: ['OpenAI SDK', 'Claude Code', 'Gemini SDK', 'Codex'],
     providers: ['OpenAI', 'Anthropic', 'Gemini', 'DeepSeek', 'Moonshot', 'Custom'],
@@ -17,7 +17,7 @@ export const en: HomeCopy = {
     { value: '1', label: 'binary' },
     { value: '12', label: 'first-party drivers' },
     { value: '4', label: 'ingress protocols' },
-    { value: '6', label: 'routing strategies' },
+    { value: '2 + 3', label: 'routing + credential policies' },
     { value: '8', label: 'release targets' },
   ],
   problem: {
@@ -63,7 +63,7 @@ export const en: HomeCopy = {
       {
         icon: 'routing',
         title: 'Routing that remembers',
-        body: 'Six strategies, per-endpoint failover, and credential health that survives restarts.',
+        body: 'Two routing policies and three credential policies, per-endpoint failover, and credential health that survives restarts.',
       },
       {
         icon: 'console',
@@ -109,7 +109,7 @@ export const en: HomeCopy = {
     kicker: 'Inside the console',
     title: 'The operator surface, not a mockup.',
     lead: 'Real admin pages from the live deployment: usage, billing, global triage, models and drivers.',
-    note: 'Usage, billing, global usage and models come from the production console; sensitive values are masked. The driver capture comes from a local build of the current 0.0.1 source, so it lists only shipped drivers.',
+    note: 'Usage, billing, global usage and models come from the production console; sensitive values are masked. The driver capture comes from a local build of the current 0.0.3 source, so it lists only shipped drivers.',
     tabs: ['Usage overview', 'Billing', 'Global usage', 'Model management', 'Provider drivers'],
     captions: [
       'Requests, success rate, token volume, activity heatmap and trend for the signed-in user.',
@@ -137,7 +137,7 @@ export const en: HomeCopy = {
     kicker: 'Routing & failover',
     title: 'When a provider has a bad day.',
     lead: 'Weight, priority and health are separate concerns. A cooling credential is not a failed request.',
-    strategiesTitle: 'Six selection strategies',
+    strategiesTitle: 'Two routing policies, three credential policies',
     statesTitle: 'Credential health, persisted',
     states: [
       { name: 'active', body: 'Normal service; every success is also a health check.' },
@@ -170,7 +170,7 @@ export const en: HomeCopy = {
       { label: 'Runtime', hermes: 'One Rust binary; console embedded at compile time', typical: 'Go service with a web console and an external database' },
       { label: 'Data', hermes: 'SQLite, single writer, one supported instance', typical: 'SQLite, MySQL or PostgreSQL; multi-node possible' },
       { label: 'Billing', hermes: 'Wallet holds, micro-USD, double-entry ledger, conservation checks', typical: 'Quota counters and subscription plans' },
-      { label: 'Routing', hermes: 'Six strategies plus persistent credential health', typical: 'Channel priority and weight with retries' },
+      { label: 'Routing', hermes: 'Ordered or weighted routing, three credential policies, persistent credential health', typical: 'Channel priority and weight with retries' },
       { label: 'Protocols', hermes: 'Four native ingress dialects; same-protocol byte passthrough', typical: 'Multi-protocol relay' },
       { label: 'Operations', hermes: 'Health, readiness, metrics, structured logs, offline migration', typical: 'Logs and dashboards in the admin UI' },
       { label: 'Deployment', hermes: '8 targets incl. static musl and a Magisk module', typical: 'Docker Compose with an external database/Redis' },

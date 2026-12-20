@@ -7,7 +7,7 @@ export const zh: HomeCopy = {
   lead: 'Hermes Router 把 12 个第一方驱动（14 个注册名）收在一个 OpenAI 兼容 API 后面：不可绕过的钱包计费、每用户 API 密钥、可审计的分流规则。整个程序是一个 Rust 二进制，控制台直接内嵌。',
   ctaPrimary: '5 分钟开始',
   ctaSecondary: '打开在线演示',
-  meta: 'v0.0.1 · AGPL-3.0-only · Linux · macOS · Windows · Android',
+  meta: 'v0.0.3 · AGPL-3.0-only · Linux · macOS · Windows · Android',
   diagram: {
     clients: ['OpenAI SDK', 'Claude Code', 'Gemini SDK', 'Codex'],
     providers: ['OpenAI', 'Anthropic', 'Gemini', 'DeepSeek', 'Moonshot', 'Custom'],
@@ -17,7 +17,7 @@ export const zh: HomeCopy = {
     { value: '1', label: '单二进制' },
     { value: '12', label: '第一方驱动' },
     { value: '4', label: '入口协议' },
-    { value: '6', label: '分流策略' },
+    { value: '2 + 3', label: '路由 + 凭证策略' },
     { value: '8', label: '发布目标' },
   ],
   problem: {
@@ -63,7 +63,7 @@ export const zh: HomeCopy = {
       {
         icon: 'routing',
         title: '会记住故障的路由',
-        body: '六种分流策略、逐接入点故障转移、跨重启保留的凭证健康。',
+        body: '两种路由策略与三种凭证策略、逐接入点故障转移、跨重启保留的凭证健康。',
       },
       {
         icon: 'console',
@@ -109,7 +109,7 @@ export const zh: HomeCopy = {
     kicker: '控制台内部',
     title: '运营者的界面，不是示意图。',
     lead: '来自生产部署的真实管理页：用量、账单、全局分诊、模型与驱动。',
-    note: '使用量、账单、全局用量与模型页截取自生产控制台，敏感值已遮挡；驱动页截取自当前 0.0.1 源码的本地构建，只显示实际随包发布的驱动。',
+    note: '使用量、账单、全局用量与模型页截取自生产控制台，敏感值已遮挡；驱动页截取自当前 0.0.3 源码的本地构建，只显示实际随包发布的驱动。',
     tabs: ['用量总览', '账单', '全局用量', '模型管理', '提供商驱动'],
     captions: [
       '当前用户的请求数、成功率、Token 体量、活跃热力图与趋势。',
@@ -137,7 +137,7 @@ export const zh: HomeCopy = {
     kicker: '分流与故障转移',
     title: '当某个提供商出问题。',
     lead: '权重、优先级与健康是三件事。凭证冷却不等于请求失败。',
-    strategiesTitle: '六种选择策略',
+    strategiesTitle: '两种路由策略，三种凭证策略',
     statesTitle: '凭证健康，持久化',
     states: [
       { name: 'active', body: '正常服役；每次成功也是一次健康检查。' },
@@ -170,7 +170,7 @@ export const zh: HomeCopy = {
       { label: '运行时', hermes: '单个 Rust 二进制；控制台编译期内嵌', typical: 'Go 服务 + Web 控制台 + 外部数据库' },
       { label: '数据', hermes: 'SQLite，单写者，单实例受支持', typical: 'SQLite、MySQL 或 PostgreSQL；可多节点' },
       { label: '计费', hermes: '钱包预扣、micro-USD、复式账本、守恒校验', typical: '配额计数与订阅套餐' },
-      { label: '分流', hermes: '六种策略 + 持久凭证健康', typical: '渠道优先级、权重与重试' },
+      { label: '分流', hermes: '顺序或加权路由、三种凭证策略、持久凭证健康', typical: '渠道优先级、权重与重试' },
       { label: '协议', hermes: '四种原生入口方言；同协议字节直通', typical: '多协议中继' },
       { label: '运维', hermes: '健康、就绪、指标、结构化日志、离线迁移', typical: '管理端日志与看板' },
       { label: '部署', hermes: '8 个目标，含静态 musl 与 Magisk 模块', typical: 'Docker Compose + 外部数据库/Redis' },

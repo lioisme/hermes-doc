@@ -1,6 +1,6 @@
 ---
 title: Encaminhamento e failover
-description: Modelos de plataforma, modelos upstream, pernas de rota, seis estratégias de seleção, quatro políticas de tentativa, saúde persistente das credenciais e os limites atuais.
+description: Modelos de plataforma, modelos upstream, pernas de rota, duas políticas de encaminhamento, três políticas de credenciais, saúde persistente das credenciais e os limites atuais.
 ---
 
 # Encaminhamento e failover
@@ -11,11 +11,11 @@ O encaminhamento responde a uma pergunta: dado um modelo de plataforma e um pedi
 
 ```text
 platform model (what callers ask for)
-  └─ route leg (priority, weight, active)
+  └─ route leg (position, priority, weight, active)
        └─ upstream model (the wire ID sent upstream)
-            └─ provider (driver, base URL, config)
+            └─ provider (driver, base URL, config, credential policy)
                  ├─ endpoint (base URL + protocol scope)
-                 └─ credential (upstream API key)
+                 └─ credential (upstream API key; priority, weight, position)
 ```
 
 | Termo | Significado |
@@ -23,37 +23,36 @@ platform model (what callers ask for)
 | **Provedor** | Uma ligação upstream configurada: driver, URL base e credenciais. |
 | **Modelo upstream** | O ID do modelo enviado ao provedor, por exemplo `agnes-2.0-flash`. |
 | **Modelo de plataforma** | O nome do modelo que os seus chamadores usam, com preços e rotas. |
-| **Perna de rota** | Uma ligação de um modelo de plataforma a um modelo upstream, com peso e prioridade. |
+| **Perna de rota** | Uma ligação de um modelo de plataforma a um modelo upstream, com posição, prioridade e peso. |
 | **Endpoint** | Um URL base do lado do provedor limitado a um ou mais protocolos. |
-| **Credencial** | Uma credencial de provedor. A sua saúde é persistida. |
+| **Credencial** | Uma credencial de provedor, com prioridade, peso e posição usados pela política de credenciais do seu provedor. A sua saúde é persistida. |
 
 Um modelo de plataforma pode ter muitas pernas. Uma perna pode apontar para o mesmo modelo upstream através de provedores diferentes. A ordem dos candidatos é construída a partir das pernas ativas e depois dos modelos upstream, provedores e endpoints ativos.
 
-## Seis estratégias de seleção
+## Duas políticas de encaminhamento
 
-| Estratégia | Comportamento atual |
+Os modelos upstream nunca comunicam se estão ocupados ou livres. O modelo de plataforma pergunta às suas pernas pela ordem que a política de encaminhamento dá e passa à perna seguinte assim que a atual recusa.
+
+| Política | Ordem |
 |---|---|
-| `priority_weight` (predefinição) | Agrupa as pernas ativas por prioridade ascendente; dentro de uma camada de prioridade, o round-robin ponderado suave escolhe a primeira perna; as restantes pernas da camada são alternativas. |
-| `weighted_round_robin` | Trata todas as pernas ativas como uma camada; o round-robin ponderado suave escolhe a primeira. |
-| `failover` | Ordem pura `(priority ASC, weight DESC)`. Sem estado de rotação. |
-| `random` | Escolha aleatória ponderada para a primeira perna; as restantes seguem a ordem cíclica a partir da perna escolhida. |
-| `least_inflight` | Contagem de pedidos em curso ascendente, estável em caso de empate. |
-| `least_cost` | Ordem SWRR, depois uma ordenação estável por preço ascendente. |
+| `ordered` (predefinição) | Pernas pela posição explícita, a mais pequena primeiro; pernas na mesma posição pela ordem de criação. A primeira perna que aceita trata o pedido; uma recusa passa à seguinte. |
+| `weighted` | Pernas agrupadas por prioridade ascendente; dentro de cada camada de prioridade, o round-robin ponderado suave escolhe a primeira perna pelo peso e as restantes pernas da camada são alternativas. As camadas inferiores só são perguntadas quando todas as superiores recusaram. |
 
-::: warning Limites atuais
-`least_cost` usa o preço do modelo de plataforma para todas as pernas. Quando todas as pernas partilham esse preço, a ordem efetiva é igual ao SWRR. É uma limitação atual da tabela de preços, não um interruptor oculto.
-:::
+`ordered` é exatamente "principal, depois backup, depois backup do backup": a ordem é a que se vê na consola e nunca roda. `weighted` distribui o tráfego pelas pernas que devem partilhar o trabalho; pesos iguais dão uma divisão uniforme.
 
-## Políticas de tentativa
+Seis nomes de políticas de versões anteriores (`priority_weight`, `weighted_round_robin`, `failover`, `random`, `least_inflight`, `least_cost`) estão reformados. As linhas que ainda tenham um deles mantêm um significado definido: `failover` e `least_cost` correm como `ordered`, os outros quatro como `weighted`.
 
-A política de tentativa decide como as credenciais e os endpoints são combinados dentro de uma perna de rota escolhida.
+## Três políticas de credenciais
 
-| Política | Sequência |
+Dentro do provedor da perna escolhida, a política de credenciais decide qual credencial é tentada primeiro. As credenciais são classificadas por prioridade (mais alta primeiro) e depois por posição. Cada credencial percorre todos os endpoints por prioridade antes de se usar a seguinte, e a lista é cortada em `upstream_attempt_cap`.
+
+| Política | Primeira credencial |
 |---|---|
-| `credential_major` (predefinição) | Esgota as chaves a partir do início da rotação; para cada chave, percorre os endpoints por prioridade. |
-| `round_robin_endpoint_major` | Endpoints primeiro: percorre todas as chaves de um endpoint e depois passa ao endpoint seguinte. |
-| `weighted_random` | Roda a lista de endpoints por uma cabeça aleatória e depois executa o ciclo normal, com chave primeiro, sobre a lista rodada. |
-| `fill_first` | Orientada a chaves: uma chave esgota todos os endpoints antes da chave seguinte. Atualmente gera a mesma sequência que `credential_major`; o tipo separado existe, mas ainda não há diferença de comportamento. |
+| `rotate` (predefinição) | Começa cada pedido num cursor que avança uma vez por pedido, por isso a carga distribui-se uniformemente pelas credenciais. |
+| `ordered` | Sempre a credencial melhor classificada. Comportamento determinístico de principal/backup. |
+| `weighted` | Round-robin ponderado suave por peso dentro da camada de prioridade mais alta. As credenciais de prioridade inferior só são usadas quando todas as de prioridade superior recusaram. |
+
+Quatro nomes de políticas de versões anteriores (`credential_major`, `round_robin_endpoint_major`, `weighted_random`, `fill_first`) estão reformados e correm todos como `rotate`.
 
 ## Saúde das credenciais
 
@@ -99,8 +98,6 @@ O disjuntor em processo é uma segunda camada. A despromoção escreve apenas um
 
 ## Lacunas conhecidas
 
-- `least_cost` ainda não é diferenciado por perna de rota; todas as pernas de um modelo de plataforma partilham um preço.
-- `fill_first` e `credential_major` geram atualmente a mesma sequência de tentativas por chave.
 - Sem escalabilidade horizontal: o estado de encaminhamento e o SQLite são locais ao processo / de escritor único.
 
 Estas lacunas estão listadas para que possa planear em conformidade. Não são comportamento prometido.

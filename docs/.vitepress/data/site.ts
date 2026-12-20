@@ -11,18 +11,10 @@ export const SITE = {
   docker: 'ghcr.io/lioisme/hermes-router:latest',
   demo: 'https://tokenrs.cc.cd/',
   license: 'AGPL-3.0-only',
-  version: '0.0.1',
+  version: '0.0.3',
   qq: 'https://qm.qq.com/q/4nVsqngg1y',
   telegram: 'https://t.me/+yLS1NDNlAbVmMThl',
 } as const
-
-export const STATS = [
-  { value: '12', key: 'drivers' },
-  { value: '4', key: 'protocols' },
-  { value: '6', key: 'strategies' },
-  { value: '8', key: 'targets' },
-  { value: '1', key: 'binary' },
-] as const
 
 export const OG_LOCALE: Record<string, string> = {
   en: 'en_US',

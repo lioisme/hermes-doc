@@ -7,7 +7,7 @@ description: Primeira versão pública, prontidão para produção, escalabilida
 
 ## O Hermes Router está pronto para produção?
 
-É a **primeira versão pública 0.0.1**, não um 1.0. O caminho principal dos pedidos, o livro-razão da carteira e a consola estão implementados e testados, mas o projeto não reivindica estar completo. Leia [Estado, com honestidade](./../guide/what-is-hermes-router.md#estado-com-honestidade) e as lacunas conhecidas em [Encaminhamento](./../concepts/routing.md#lacunas-conhecidas) antes de lhe confiar cargas de trabalho críticas.
+É a **primeira versão pública 0.0.3**, não um 1.0. O caminho principal dos pedidos, o livro-razão da carteira e a consola estão implementados e testados, mas o projeto não reivindica estar completo. Leia [Estado, com honestidade](./../guide/what-is-hermes-router.md#estado-com-honestidade) e as lacunas conhecidas em [Encaminhamento](./../concepts/routing.md#lacunas-conhecidas) antes de lhe confiar cargas de trabalho críticas.
 
 ## É necessário Docker?
 

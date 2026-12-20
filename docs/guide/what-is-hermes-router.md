@@ -24,7 +24,7 @@ It is not a model provider, not a hosted SaaS, and not a multi-region load balan
 | Ingress | OpenAI Chat Completions, OpenAI Responses, Anthropic Messages and Gemini dialects |
 | Invoker | The only path to an upstream call: auth → balance hold → route → call → meter → settle |
 | Providers | 12 first-party driver crates (14 registered names), including a `custom` driver for any OpenAI-compatible, Anthropic or Gemini upstream |
-| Routing | Six selection strategies, per-endpoint failover and persistent credential health |
+| Routing | Two routing policies and three credential policies, per-endpoint failover and persistent credential health |
 | Wallet | Integer micro-USD balances, holds, a double-entry ledger and conservation checks |
 | Console | Vue 3 + shadcn-vue, embedded at compile time, light/dark, five languages |
 
@@ -32,24 +32,25 @@ It is not a model provider, not a hosted SaaS, and not a multi-region load balan
 
 | Item | Value |
 |---|---|
-| Current version | `0.0.1` — initial public release |
+| Current version | `0.0.3` — initial public release |
 | License | AGPL-3.0-only |
 | Runtime | Rust, rustls, SQLite, embedded Web UI |
 | Supported hosts | Linux, macOS, Windows, Android (including Magisk) |
 | Datastore | One SQLite database, single writer; one supported instance |
 | Ingress protocols | 4 |
 | Built-in driver crates | 12 (14 registered names) |
-| Routing strategies | 6 |
+| Routing policies | 2 |
+| Credential policies | 3 |
 | Console languages | English, 简体中文, 日本語, 한국어, Português |
 
 ## Status, honestly
 
-This is the **0.0.1 initial public release**. The core request path, billing ledger, console and deployment targets are implemented and tested, but the project does not claim 1.0 completeness.
+This is the **0.0.3 initial public release**. The core request path, billing ledger, console and deployment targets are implemented and tested, but the project does not claim 1.0 completeness.
 
 Two limits matter before you deploy:
 
 - **One instance is supported.** SQLite has a single writer and the process takes a file lease. Multi-node operation is not supported yet.
-- **Some advertised options are still settling.** `least_cost` currently resolves to weighted selection when route legs share a price, and `fill_first` emits the same attempt sequence as `credential_major`. See [Routing & failover](./../concepts/routing.md) for the current semantics.
+- **Some advertised options were still settling.** Earlier releases listed six routing strategies and four attempt policies; four of the routing strategies and all four attempt policies were near-duplicates and are retired in 0.0.3. Rows that carry a retired name keep a defined meaning. See [Routing & failover](./../concepts/routing.md) for the current semantics.
 
 The [FAQ](./../reference/faq.md) lists the rest of the known limitations.
 

@@ -1,13 +1,13 @@
 ---
 title: FAQ
-description: 0.0.1 status, production readiness, scaling, backups, key migration, multiple administrators, subscriptions and where to report security issues.
+description: 0.0.3 status, production readiness, scaling, backups, key migration, multiple administrators, subscriptions and where to report security issues.
 ---
 
 # FAQ
 
 ## Is Hermes Router production-ready?
 
-It is the **0.0.1 initial public release**, not a 1.0. The core request path, wallet ledger and console are implemented and tested, but the project does not claim completeness. Read [Status, honestly](./../guide/what-is-hermes-router.md#status-honestly) and the known gaps in [Routing](./../concepts/routing.md#known-gaps) before putting critical workloads on it.
+It is the **0.0.3 initial public release**, not a 1.0. The core request path, wallet ledger and console are implemented and tested, but the project does not claim completeness. Read [Status, honestly](./../guide/what-is-hermes-router.md#status-honestly) and the known gaps in [Routing](./../concepts/routing.md#known-gaps) before putting critical workloads on it.
 
 ## Does it require Docker?
 

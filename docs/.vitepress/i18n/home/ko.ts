@@ -7,7 +7,7 @@ export const ko: HomeCopy = {
   lead: 'Hermes Router는 12개의 자체 공급자 드라이버(등록 이름 14개) 앞에 OpenAI 호환 API 하나를 세웁니다. 우회할 수 없는 지갑 청구, 사용자별 키, 감사 가능한 라우팅을 갖췄습니다. 단일 Rust 바이너리이며 콘솔도 포함됩니다.',
   ctaPrimary: '5분 만에 시작하기',
   ctaSecondary: '라이브 데모 열기',
-  meta: 'v0.0.1 · AGPL-3.0-only · Linux · macOS · Windows · Android',
+  meta: 'v0.0.3 · AGPL-3.0-only · Linux · macOS · Windows · Android',
   diagram: {
     clients: ['OpenAI SDK', 'Claude Code', 'Gemini SDK', 'Codex'],
     providers: ['OpenAI', 'Anthropic', 'Gemini', 'DeepSeek', 'Moonshot', 'Custom'],
@@ -17,7 +17,7 @@ export const ko: HomeCopy = {
     { value: '1', label: '바이너리' },
     { value: '12', label: '자체 드라이버' },
     { value: '4', label: '인그레스 프로토콜' },
-    { value: '6', label: '라우팅 전략' },
+    { value: '2 + 3', label: '라우팅 + 자격 증명 정책' },
     { value: '8', label: '릴리스 대상' },
   ],
   problem: {
@@ -63,7 +63,7 @@ export const ko: HomeCopy = {
       {
         icon: 'routing',
         title: '기억하는 라우팅',
-        body: '여섯 가지 전략, 엔드포인트별 장애 조치, 재시작에도 살아남는 자격 증명 상태.',
+        body: '두 가지 라우팅 정책과 세 가지 자격 증명 정책, 엔드포인트별 장애 조치, 재시작에도 살아남는 자격 증명 상태.',
       },
       {
         icon: 'console',
@@ -109,7 +109,7 @@ export const ko: HomeCopy = {
     kicker: '콘솔 내부',
     title: '운영자를 위한 화면, 목업이 아닙니다.',
     lead: '실제 배포의 관리자 페이지: 사용량, 청구, 전체 분류, 모델, 드라이버.',
-    note: '사용량, 청구, 전체 사용량, 모델은 프로덕션 콘솔에서 캡처했으며 민감한 값은 마스킹했습니다. 드라이버 화면은 현재 0.0.1 소스의 로컬 빌드로, 실제 포함된 드라이버만 표시합니다.',
+    note: '사용량, 청구, 전체 사용량, 모델은 프로덕션 콘솔에서 캡처했으며 민감한 값은 마스킹했습니다. 드라이버 화면은 현재 0.0.3 소스의 로컬 빌드로, 실제 포함된 드라이버만 표시합니다.',
     tabs: ['사용량 개요', '청구', '전체 사용량', '모델 관리', '공급자 드라이버'],
     captions: [
       '로그인한 사용자의 요청 수, 성공률, 토큰량, 활동 히트맵과 추세.',
@@ -137,7 +137,7 @@ export const ko: HomeCopy = {
     kicker: '라우팅과 장애 조치',
     title: '공급자가 안 좋은 날을 보낼 때.',
     lead: '가중치, 우선순위, 상태는 별개의 문제입니다. 쿨다운 중인 자격 증명은 실패한 요청이 아닙니다.',
-    strategiesTitle: '여섯 가지 선택 전략',
+    strategiesTitle: '두 가지 라우팅 정책, 세 가지 자격 증명 정책',
     statesTitle: '자격 증명 상태, 영속화됨',
     states: [
       { name: 'active', body: '정상 서비스. 성공할 때마다 상태 확인도 됩니다.' },
@@ -170,7 +170,7 @@ export const ko: HomeCopy = {
       { label: '런타임', hermes: '단일 Rust 바이너리. 콘솔은 컴파일 시점에 내장', typical: 'Go 서비스 + 웹 콘솔 + 외부 데이터베이스' },
       { label: '데이터', hermes: 'SQLite, 단일 쓰기자, 하나의 지원 인스턴스', typical: 'SQLite, MySQL, PostgreSQL. 다중 노드 가능' },
       { label: '청구', hermes: '지갑 예약, micro-USD, 복식 원장, 보존 검사', typical: '할당량 카운터와 구독 플랜' },
-      { label: '라우팅', hermes: '여섯 가지 전략과 영속 자격 증명 상태', typical: '채널 우선순위와 가중치, 재시도' },
+      { label: '라우팅', hermes: '순서 또는 가중 라우팅, 세 가지 자격 증명 정책, 영속 자격 증명 상태', typical: '채널 우선순위와 가중치, 재시도' },
       { label: '프로토콜', hermes: '네 가지 네이티브 인그레스 방언. 같은 프로토콜은 바이트 단위 통과', typical: '다중 프로토콜 릴레이' },
       { label: '운영', hermes: '상태, 레디니스, 메트릭, 구조화 로그, 오프라인 마이그레이션', typical: '관리 UI의 로그와 대시보드' },
       { label: '배포', hermes: '정적 musl과 Magisk 모듈을 포함한 8개 대상', typical: 'Docker Compose + 외부 DB/Redis' },
