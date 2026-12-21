@@ -58,20 +58,23 @@ LD_LIBRARY_PATH=. ./hermes-router --port 2017
 
 ## 从源码构建
 
-两个仓库必须并列：`hermes-router` 与 `hermes-core`。核心仓 revision 固定在 `.github/hermes-core-revision`。
+三个仓库必须并列：`hermes-router`、`hermes-core` 与控制台 `hermes-web`。两个配对仓的 revision 分别固定在 `.github/hermes-core-revision` 与 `.github/hermes-web-revision`。
 
 ```bash
 git clone https://github.com/lioisme/hermes-router.git hermes-router
 git clone https://github.com/lioisme/hermes-core.git hermes-core
+git clone https://github.com/lioisme/hermes-web.git hermes-web
 cd hermes-router
 git -C ../hermes-core checkout --detach "$(tr -d '\r\n' < .github/hermes-core-revision)"
-cd webui && npm ci && npm run build && cd ..
+git -C ../hermes-web checkout --detach "$(tr -d '\r\n' < .github/hermes-web-revision)"
+(cd ../hermes-web && npm ci && npm run build)
+node scripts/webui_sync.mjs --from ../hermes-web/dist
 cargo build --release -p hermes-router-server
 # 产物：target/release/hermes-router
 ```
 
 ::: warning 先构建前端
-`webui/dist` 是 `rust-embed` 的编译期输入。缺失时，所有构建服务端的 Cargo 命令都会失败。改过前端源码后，必须重建 `webui/dist` 并重编网关；只改源码，内嵌控制台不会变。
+`webui/dist` 是 `rust-embed` 的编译期输入，由 `scripts/webui_sync.mjs` 从构建好的 `hermes-web` 目录生成 —— 禁止手改。改过控制台源码后，重建 `hermes-web`、重跑同步脚本、再重编网关；只改源码，内嵌控制台不会变。
 :::
 
 工作区使用 Rust `1.96.0`（由 `rust-toolchain.toml` 固定），控制台需要 Node.js `>= 22`。

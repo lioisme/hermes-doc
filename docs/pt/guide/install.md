@@ -58,20 +58,23 @@ O módulo requer Magisk `25000` ou mais recente e recusa uma incompatibilidade d
 
 ## Compilar a partir do código-fonte
 
-Dois repositórios têm de estar lado a lado: `hermes-router` e `hermes-core`. A revisão do core está fixada em `.github/hermes-core-revision`.
+Três repositórios têm de estar lado a lado: `hermes-router`, `hermes-core` e a consola `hermes-web`. As revisões dos dois repositórios pareados estão fixadas em `.github/hermes-core-revision` e `.github/hermes-web-revision`.
 
 ```bash
 git clone https://github.com/lioisme/hermes-router.git hermes-router
 git clone https://github.com/lioisme/hermes-core.git hermes-core
+git clone https://github.com/lioisme/hermes-web.git hermes-web
 cd hermes-router
 git -C ../hermes-core checkout --detach "$(tr -d '\r\n' < .github/hermes-core-revision)"
-cd webui && npm ci && npm run build && cd ..
+git -C ../hermes-web checkout --detach "$(tr -d '\r\n' < .github/hermes-web-revision)"
+(cd ../hermes-web && npm ci && npm run build)
+node scripts/webui_sync.mjs --from ../hermes-web/dist
 cargo build --release -p hermes-router-server
 # binary: target/release/hermes-router
 ```
 
 ::: warning Compile primeiro o frontend
-`webui/dist` é uma entrada de compilação para `rust-embed`. Sem ela, todos os comandos Cargo que compilam o servidor falham. Depois de alterar o código-fonte do frontend, recompile `webui/dist` e volte a compilar o gateway; alterar apenas o código-fonte não muda a consola incorporada.
+`webui/dist` é uma entrada de compilação para `rust-embed`, gerada por `scripts/webui_sync.mjs` a partir da árvore `hermes-web` compilada — nunca a edite à mão. Depois de alterar o código da consola, reconstrua `hermes-web`, volte a executar o script de sincronização e recompile o gateway.
 :::
 
 O workspace usa Rust `1.96.0` (fixado por `rust-toolchain.toml`) e Node.js `>= 22` para a consola.

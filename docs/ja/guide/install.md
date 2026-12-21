@@ -58,20 +58,23 @@ LD_LIBRARY_PATH=. ./hermes-router --port 2017
 
 ## ソースからビルド
 
-2 つのリポジトリを兄弟ディレクトリに置く必要があります: `hermes-router` と `hermes-core`。コアのリビジョンは `.github/hermes-core-revision` に固定されています。
+3 つのリポジトリを兄弟ディレクトリに置く必要があります: `hermes-router`、`hermes-core`、そしてコンソールの `hermes-web`。ペアリポジトリのリビジョンは `.github/hermes-core-revision` と `.github/hermes-web-revision` に固定されています。
 
 ```bash
 git clone https://github.com/lioisme/hermes-router.git hermes-router
 git clone https://github.com/lioisme/hermes-core.git hermes-core
+git clone https://github.com/lioisme/hermes-web.git hermes-web
 cd hermes-router
 git -C ../hermes-core checkout --detach "$(tr -d '\r\n' < .github/hermes-core-revision)"
-cd webui && npm ci && npm run build && cd ..
+git -C ../hermes-web checkout --detach "$(tr -d '\r\n' < .github/hermes-web-revision)"
+(cd ../hermes-web && npm ci && npm run build)
+node scripts/webui_sync.mjs --from ../hermes-web/dist
 cargo build --release -p hermes-router-server
 # binary: target/release/hermes-router
 ```
 
 ::: warning 先にフロントエンドをビルドする
-`webui/dist` は `rust-embed` のコンパイル時入力です。これがないと、サーバーをビルドするすべての Cargo コマンドが失敗します。フロントエンドのソースを変更した後は、`webui/dist` を再ビルドし、ゲートウェイを再コンパイルしてください。ソースを編集しただけでは、埋め込みコンソールは変わりません。
+`webui/dist` は `rust-embed` のコンパイル時入力で、ビルド済みの `hermes-web` から `scripts/webui_sync.mjs` が生成します — 手で編集しないでください。コンソールのソースを変更した後は、`hermes-web` を再ビルドし、同期スクリプトを再実行してから、ゲートウェイを再コンパイルしてください。
 :::
 
 ワークスペースは Rust `1.96.0`（`rust-toolchain.toml` で固定）と、コンソール用に Node.js `>= 22` を使用します。

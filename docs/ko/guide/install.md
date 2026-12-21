@@ -58,20 +58,23 @@ LD_LIBRARY_PATH=. ./hermes-router --port 2017
 
 ## 소스에서 빌드
 
-두 저장소가 형제 디렉터리에 있어야 합니다: `hermes-router`와 `hermes-core`. 코어 리비전은 `.github/hermes-core-revision`에 고정되어 있습니다.
+세 저장소가 형제 디렉터리에 있어야 합니다: `hermes-router`, `hermes-core`, 콘솔 `hermes-web`. 두 페어 저장소의 리비전은 `.github/hermes-core-revision`과 `.github/hermes-web-revision`에 고정되어 있습니다.
 
 ```bash
 git clone https://github.com/lioisme/hermes-router.git hermes-router
 git clone https://github.com/lioisme/hermes-core.git hermes-core
+git clone https://github.com/lioisme/hermes-web.git hermes-web
 cd hermes-router
 git -C ../hermes-core checkout --detach "$(tr -d '\r\n' < .github/hermes-core-revision)"
-cd webui && npm ci && npm run build && cd ..
+git -C ../hermes-web checkout --detach "$(tr -d '\r\n' < .github/hermes-web-revision)"
+(cd ../hermes-web && npm ci && npm run build)
+node scripts/webui_sync.mjs --from ../hermes-web/dist
 cargo build --release -p hermes-router-server
 # binary: target/release/hermes-router
 ```
 
 ::: warning 프런트엔드를 먼저 빌드하세요
-`webui/dist`는 `rust-embed`의 컴파일 시점 입력입니다. 이 파일이 없으면 서버를 빌드하는 모든 Cargo 명령이 실패합니다. 프런트엔드 소스를 바꾼 뒤에는 `webui/dist`를 다시 빌드하고 게이트웨이를 재컴파일해야 합니다. 소스만 편집해서는 내장 콘솔이 바뀌지 않습니다.
+`webui/dist`는 `rust-embed`의 컴파일 시점 입력이며, 빌드된 `hermes-web`에서 `scripts/webui_sync.mjs`가 생성합니다 — 직접 편집하지 마세요. 콘솔 소스를 바꾼 뒤에는 `hermes-web`을 다시 빌드하고 동기화 스크립트를 다시 실행한 다음 게이트웨이를 재컴파일해야 합니다.
 :::
 
 워크스페이스는 Rust `1.96.0`(`rust-toolchain.toml`에 고정)과 콘솔용 Node.js `>= 22`를 사용합니다.
