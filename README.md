@@ -77,7 +77,7 @@ The canonical origin lives in `docs/.vitepress/data/site.ts` and `scripts/lib/si
 
 ## Assets and provenance
 
-- Brand icon and favicons are copied from the product’s `webui/public/` (the caduceus mark).
+- Brand icon and favicons are copied from the console repository’s `hermes-web/public/` (the caduceus mark).
 - Screenshots in `docs/public/shots/` were captured with Playwright. Usage, billing, global usage and models come from the live deployment’s authenticated admin session; the driver-selection capture comes from a local build of the current `hermes-router` source, so it lists only the shipped drivers. Each has a dark variant; the gallery switches with the site theme. The public pages use the custom brand **Tokenrs**; the admin surfaces show Hermes Router. Usernames in the billing capture are blurred, and no keys or emails are shown. Session credentials are never written to the repository.
 - Live demo link: `https://tokenrs.cc.cd/`.
 - OG images in `docs/public/og/` are generated with `npm run og` (Playwright, 1200×630, five locales).
