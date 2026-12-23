@@ -28,10 +28,10 @@ If `/ready` reports `master_secret_degraded: true`, stop and fix the master key 
 
 - Every response carries an `x-request-id`; use it to correlate usage rows and admin records. General request logs are not guaranteed to include it.
 - `HERMES_ROUTER_LOG_FORMAT=json` emits JSON lines.
-- `HERMES_ROUTER_LOG_DIR` switches logging to daily-rotated files instead of stdout; files older than 14 days are pruned.
+- `HERMES_ROUTER_LOG_MODE` selects `stdout`, `file` or `both` (default `both` when `HERMES_ROUTER_LOG_DIR` is set). `HERMES_ROUTER_LOG_RETAIN_DAYS` (default 14, range 1–90) prunes rotated files at startup.
 - `RUST_LOG=info` is the default filter. Raise it only for a bounded investigation; debug logs can include request metadata.
 
-Logs are not a billing record. The ledger is.
+Logs are not a billing record. The call facts and wallet statements are.
 
 ## Backups
 
@@ -58,13 +58,7 @@ A raw file copy without a checkpoint can miss WAL pages, and a database without 
 
 ## Restore
 
-`POST /api/v1/admin/restore` accepts a SQLite byte stream (maximum 512 MB) and validates:
-
-- SQLite magic and `integrity_check`
-- schema generation exactly equal to the running binary
-- the presence of `users`, `channels` and `call_logs`
-
-It writes a pending-restore marker and returns `pending_restart`; the next process start atomically takes over, keeping the previous database as a `.bak-*` file.
+`POST /api/v1/admin/restore` accepts a SQLite byte stream (maximum 512 MB) and validates SQLite `integrity_check`, the required host tables (`users`, `channels`, `call_logs`) and a schema generation equal to the running binary. It writes a pending-restore marker; the next `restore` run (with the server stopped) atomically takes over, keeping the previous database as a `.bak-*` file.
 
 Restore only accepts a Hermes backup of the same schema generation. It is not a NewAPI/one-api import path.
 
@@ -75,13 +69,12 @@ Restore only accepts a Hermes backup of the same schema generation. It is not a 
 ./hermes-router migrate --db /data/hermes-router.db
 ```
 
-- A missing database is initialized from the baseline.
-- An existing database is checked against the baseline object-by-object.
-- Missing, changed or extra objects are printed and the command exits non-zero. A legacy generation is repaired before the check; after a failed check no further changes are applied.
-- On parity, it writes the new `user_version` and seals the installation.
-- A schema generation advance also rebuilds rollups.
+- A missing database is created from the baseline (generation 38).
+- Existing generations 35–37 upgrade along the chain 35→36→37→38 in one transaction (schema 36 removes hold/outbox/ledger/health storage; 37 moves routing/credential policies onto their owners; 38 seals the provider egress proxy into `provider_instances.proxy_url_cipher`).
+- Any other generation is rejected and the command fails closed; there is no object-by-object repair.
+- `--dry-run` runs the chain and rolls back; `--status` reports the current generation without writing.
 
-There is no runtime auto-migration. Starting a binary against an older generation fails closed.
+There is no runtime auto-migration. Starting a binary against a missing or older database fails closed.
 
 ## Single-instance model
 
@@ -97,7 +90,7 @@ There is no runtime auto-migration. Starting a binary against an older generatio
 | `/ready` status | Database reachability and master-key health. |
 | `provider_instances_active_total` | Zero means no upstream is configured or every provider is inactive. |
 | Inference error rate by failure class | Distinguish client errors from credential, capacity and upstream failures. |
-| Credential health | Cooling/disabled credentials shrink capacity before users notice. |
+| Failure classes and cooldown | Disabled credentials and process-local cooldowns shrink capacity before users notice; watch `no_available_upstream` and 429/502/503 rates. |
 | Wallet integrity / reconciliation | Drift is a financial incident, not a dashboard warning. |
 | Disk usage | SQLite growth plus backups; the volume is not a cache. |
 | RSS and CPU | Compare against your own baseline; published budgets are gates, not promises. |

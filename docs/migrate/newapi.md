@@ -22,9 +22,9 @@ The mapping was verified against NewAPI’s donor schema in this repository (`th
 | `users.quota` | Wallet balance in micro-USD | Convert via the source’s `QuotaPerUnit`. |
 | `tokens.remain_quota` | — | Reported for key reissue only; it is not added to the wallet. |
 | User accounts | Hermes users | Password hashes are not importable. |
-| Redeem codes | Redeem codes | Re-mint; old codes cannot be imported. |
+| Redeem codes | Gift code batches | Re-mint as gift code batches; old codes cannot be imported. |
 | Model ratios / prices | Platform model prices | USD per 1M tokens. |
-| Usage logs | — | Old logs stay in NewAPI; Hermes starts a new ledger. |
+| Usage logs | — | Old logs stay in NewAPI; Hermes starts a new call history. |
 | Payment history | — | Not migrated. Keep the old instance read-only for audit. |
 
 ## What does not migrate
@@ -35,7 +35,6 @@ The mapping was verified against NewAPI’s donor schema in this repository (`th
 - **Per-token quota, model allowlists, IP allowlists and expiry.** Hermes API keys have only `is_active`; spending limits live on the wallet.
 - **Subscriptions/plans.** Not a domain in Hermes.
 - **Historical logs and payment records.**
-- **`cache_write_price`.** The database column exists, but the create/update DTO does not expose it; only the cache read price is settable through the API.
 
 ## Preflight
 
@@ -90,12 +89,8 @@ This assumes the default `$0.002 / 1K tokens` ratio basis. If the source has cha
 
 - Create each user with a temporary password that satisfies the target policy (default: at least 8 characters with upper, lower and digit).
 - Credit `balance_usd` with `POST /api/v1/admin/users/{id}/wallet/adjust`.
-- A single adjustment of **1000 USD or more** returns `202` and needs a second finance admin. For larger balances, split into multiple sub-1000 adjustments, mint redeem codes, or create a second finance admin at the database level.
-- The platform wallet starts at zero with a 10,000 USD negative limit. If the sum of migrated balances exceeds that, inject platform funds first:
-  ```bash
-  POST /api/v1/admin/platform-wallet/inject
-  {"amount_micros": 1000000000, "memo": "newapi migration float"}
-  ```
+- A single adjustment of **1000 USD or more** returns `202` and needs a second finance admin to approve it through `/api/v1/admin/mint-requests/{id}/approve`. For larger balances, split into multiple sub-1000 adjustments or create a second finance admin at the database level.
+- There is no platform wallet or platform account to pre-fund: user balances are recorded directly as wallet statements when credited, and uncovered usage becomes an explicit receivable.
 
 ## Run the migration
 
@@ -277,10 +272,10 @@ curl -fsS "$BASE/v1beta/models/gpt-4o-mini:generateContent" -H "x-goog-api-key: 
 1. Keep the source running and read-only.
 2. Change DNS or the client base URL to Hermes.
 3. Distribute new `sk-` keys during a defined rotation window. Old NewAPI keys stop working at cutover; there is no compatibility shim.
-4. Watch error rate, credential health and wallet integrity for one billing cycle.
+4. Watch error rate, failure classes/cooldown state and wallet statements for one billing cycle.
 5. After the observation window, retire the source. Keep an offline copy of its database for audit.
 
-Rollback is a base-URL/key switch back to the source. Because Hermes writes its own ledger and logs, no Hermes data needs to be reverse-migrated; the old instance never stopped having its history.
+Rollback is a base-URL/key switch back to the source. Because Hermes writes its own call history and wallet statements, no Hermes data needs to be reverse-migrated; the old instance never stopped having its history.
 
 ## Skill
 
@@ -302,4 +297,4 @@ Download: <a href="/skills/migrate-to-hermes-router.md"><code>/skills/migrate-to
 ## Next
 
 - [From Sub2API](./sub2api.md) — subscription accounts instead of channels.
-- [Billing & wallet](../concepts/billing.md) — holds, settlement and conservation.
+- [Billing & wallet](../concepts/billing.md) — request-final settlement and wallet statements.

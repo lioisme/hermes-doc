@@ -11,18 +11,18 @@ description: JWT 会话、每用户 API 密钥、加密的上游凭证、管理�
 
 | 机制 | 适用范围 | 细节 |
 |---|---|---|
-| JWT access token | 控制台、账户 API 与网关推理 | 短时（默认 15 分钟），HS256 签名。 |
-| Refresh token | `/api/v1/auth/refresh` | 默认 7 天。通过递增 `token_version` 可撤销会话。 |
+| JWT access token | 控制台、账户 API 与网关推理 | 短时（默认 15 分钟），HS256 签名，带指向 `user_sessions` 行的 `sid`。 |
+| Refresh token | `/api/v1/auth/refresh` | 默认 7 天；刷新轮换存储的 `jti`；会话可逐个吊销、登出或 `revoke-all`。 |
 | API 密钥 | `/v1/*` 及 usage/catalog 网关路由（GatewayAuth） | 每用户一把；本人可稍后回看完整值。前缀默认 `sk`。 |
 | `x-api-key` | 所有网关入口 | Anthropic SDK 风格；同一条鉴权链。 |
 | `x-goog-api-key` | 所有网关入口 | Gemini SDK 风格；同一条鉴权链。 |
 
 API 密钥不能管理密钥、钱包或管理资源。管理调用需要 JWT。
 
-JWT 会校验用户记录、启用位与 `token_version`。改密、停用用户或撤销会话后，已有 access token 在下一次请求时失效。
+JWT 会校验用户记录、启用位、`token_version` 以及 `sid` 指向的 `user_sessions` 行。已吊销或过期的会话行立即拒绝 token。改密、停用用户或撤销会话后，已有 access token 在下一次请求时失效。
 
-::: warning 无状态 refresh
-refresh token 是自包含的，在过期前一直有效。服务端不保存逐会话状态，也不会在每次刷新时消费 `jti`。强制下线通过递增 `token_version`（改密、停用用户、撤销全部会话）实现。refresh token 泄露时，应撤销该代会话；单独换发新 token 不会让已泄露的旧 token 失效。
+::: info 会话是行记录
+每次登录创建一条 `user_sessions` 行（每用户最多保留 100 条，最旧的丢弃）。access 与 refresh token 都带 `sid`；刷新轮换存储的 `jti`。`POST /api/v1/auth/logout` 吊销当前会话，`revoke-all` 递增 `token_version` 并吊销全部行。升级前签发的 token 会被拒绝，升级后用户需重新登录一次。
 :::
 
 ## 每用户 API 密钥
@@ -35,7 +35,7 @@ refresh token 是自包含的，在过期前一直有效。服务端不保存逐
 
 ## 上游凭证
 
-- API key 与 OAuth 材料用 AES-256-GCM 加密后落库。
+- API key、OAuth 材料与提供商出网代理都用 AES-256-GCM 加密后落库。出网代理密封进 `provider_instances.proxy_url_cipher`，AAD 绑定行 id，只返回掩码 `proxy_url_hint`；揭示明文走专门的管理审计端点。非法或不支持的代理（含 `vless://` 形态）以 `proxy_misconfigured` 或 `proxy_unsupported` fail-closed，绝不回退直连。
 - 密文绑定域分离的 AAD，同一份密文不能跨域重放。
 - 主密钥来自 `HERMES_ROUTER_CHANNEL_SECRET`，或由数据目录里的 `hermes-router.secret` 生成。
 - 解密发生在 invoker、管理端 reveal、用户本人凭证 reveal/probe、凭证校验/余额处理与上游 OAuth 流。

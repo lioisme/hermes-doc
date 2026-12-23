@@ -22,7 +22,7 @@ The mapping below is based on the Sub2API **v0.2.27** schema in this repository�
 | `users.balance` (USD decimal) | Wallet balance (micro-USD) | Direct conversion; no quota unit. |
 | `api_keys.key` (`sk-…`) | New `sk-` key | **Reissued**, not imported. |
 | `channel_model_pricing` (USD per token) | Platform model prices (USD per 1M tokens) | Multiply by 1,000,000. |
-| `redeem_codes` | Redeem codes | Re-mint against escrow. |
+| `redeem_codes` | Gift code batches | Re-mint as gift code batches. |
 | `user_subscriptions` | Wallet credit / quota card | No subscription domain in Hermes. |
 | `usage_logs` | — | Old logs stay in Sub2API. |
 
@@ -30,10 +30,10 @@ The mapping below is based on the Sub2API **v0.2.27** schema in this repository�
 
 - **API keys.** Reissue and rotate.
 - **Encrypted account credentials.** You need plaintext or a re-authorization flow.
-- **OAuth-only accounts.** None of the 12 bundled drivers implements an upstream OAuth flow (all declare `api_key`). Re-issue an API key upstream; `custom` also accepts API keys only.
+- **OAuth-only accounts.** Credential acquisition differs by driver; Sub2API account passwords or cookies cannot be imported as-is. Re-issue an API key upstream, or add a credential matching the driver's declared acquisition; `custom` accepts API keys only.
 - **Per-user concurrency and per-account concurrency.** Hermes has no user/account concurrency knob; capacity is expressed through routing and provider configuration.
 - **Per-account HTTP proxies.** The custom driver disallows egress proxies. Move the proxy to the network layer or use a driver that supports it.
-- **Groups, exclusive groups, daily/weekly/monthly subscription windows.** Use wallet balance, redeem codes or quota cards.
+- **Groups, exclusive groups, daily/weekly/monthly subscription windows.** Use wallet balance, gift codes or quota cards.
 - **Per-group pricing.** Hermes prices are global per platform model. Choose one price, or duplicate platform models per customer segment.
 - **Subscriptions as plans.** Convert remaining entitlement to wallet balance; do not promise a 1:1 plan.
 
@@ -87,7 +87,7 @@ The model row has a cache-write price, but the public create/update payload does
 ### Balances and subscriptions
 
 - `users.balance` is already USD; credit it with `wallet/adjust`.
-- A single adjustment ≥1000 USD needs a second finance admin. Split the credit, or mint redeem codes.
+- A single adjustment ≥1000 USD needs a second finance admin. Split the credit, or mint gift code batches.
 - For `user_subscriptions`, compute the remaining value from the plan price and unused window, then credit the wallet or issue a quota card. Record the conversion rule you used; it is a policy decision, not a technical mapping.
 - Expired subscriptions become zero; do not silently convert them to balance.
 

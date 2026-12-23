@@ -12,11 +12,13 @@ Este percurso começa num diretório de dados vazio e termina com uma chamada `c
 - Docker, ou um binário de lançamento para a sua plataforma.
 - A porta `2017` livre no anfitrião.
 - Um URL base de provedor upstream e uma chave de API. Qualquer provedor compatível com OpenAI serve; o driver integrado `agnes` é usado nos exemplos.
-- Não são necessárias variáveis de ambiente. A base de dados, a chave mestra e a chave JWT são criadas no primeiro arranque.
+- Não são necessárias variáveis de ambiente. A chave mestra e a chave JWT são geradas automaticamente; a base de dados tem de ser criada uma vez com `migrate` antes do primeiro arranque.
 
 ## 1. Executar o gateway
 
 ```bash
+docker volume create hermes-router-data
+docker run --rm -v hermes-router-data:/data ghcr.io/lioisme/hermes-router:latest migrate
 docker run -d --name hermes-router \
   -p 2017:2017 -v hermes-router-data:/data \
   ghcr.io/lioisme/hermes-router:latest
@@ -78,8 +80,8 @@ O saldo da carteira deve diminuir pelo montante cobrado. Se o saldo fosse zero, 
 | Sintoma | Significa normalmente |
 |---|---|
 | `model_not_found` | Não existe um modelo de plataforma com esse nome. Um modelo inativo devolve `503 model_withdrawn`; um modelo sem rota devolve um código 503. |
-| `no_available_upstream` | Todas as pernas da rota ou credenciais estão em arrefecimento, desativadas ou sem capacidade. |
-| `insufficient_balance` | A carteira não tem saldo disponível depois das reservas. |
+| `no_available_upstream` | Nenhuma perna de rota ou credencial consegue servir o pedido: credenciais desativadas, cooldown local ao processo ou capacidade esgotada. |
+| `insufficient_balance` | A carteira não tem saldo disponível para cobrir a estimativa do pedido. |
 | `invalid_api_key` | A chave está ausente ou é desconhecida. Uma chave desativada devolve `api_key_disabled`. |
 | 401 numa página de gestão | As chaves de API funcionam em `/v1/*` e rotas de utilização/catálogo; a gestão precisa de uma sessão JWT. |
 
@@ -87,4 +89,4 @@ O saldo da carteira deve diminuir pelo montante cobrado. Se o saldo fosse zero, 
 
 - [Ligar um cliente](./clients.md) — Claude Code, SDK Gemini, Cursor e mais.
 - [Configuração](./configure.md) — portas, diretório de dados, segredos e proxies.
-- [Faturação](../concepts/billing.md) — como funcionam as reservas, a liquidação e o livro-razão.
+- [Faturação](../concepts/billing.md) — como funcionam a liquidação no fim do pedido e os extratos da carteira.

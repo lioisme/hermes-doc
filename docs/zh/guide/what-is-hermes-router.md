@@ -22,35 +22,37 @@ Hermes Router 是一个**自托管、OpenAI 兼容的 AI 网关**。它把多个
 | 层 | 职责 |
 |---|---|
 | 入口 | OpenAI Chat Completions、OpenAI Responses、Anthropic Messages、Gemini 四种入口方言 |
-| Invoker | 通往上游的唯一路径：鉴权 → 预扣余额 → 路由 → 调用 → 计量 → 结算 |
-| 提供商 | 12 个第一方驱动 crate（14 个注册名），含一个可接任意 OpenAI 兼容、Anthropic 或 Gemini 上游的 `custom` 驱动 |
-| 分流 | 六种选择策略、逐接入点故障转移、跨重启保留的凭证健康 |
-| 钱包 | 整数 micro-USD、预扣、复式账本与守恒校验 |
+| Invoker | 通往上游的唯一路径：鉴权 → 余额门禁 → 路由 → 调用 → 计量 → 请求末结算 |
+| 提供商 | 22 个随包驱动 crate（24 个注册名）：5 个第一方加 17 个公开厂商驱动，含一个可接任意 OpenAI 兼容、Anthropic 或 Gemini 上游的 `custom` 驱动 |
+| 分流 | 两种路由策略与三种凭证策略、逐接入点故障转移与有界进程内冷却态 |
+| 钱包 | 整数 micro-USD 余额、请求末结算、追加式钱包流水与显式应收 |
 | 控制台 | Vue 3 + shadcn-vue，编译期内嵌，亮/暗双主题，五语 |
 
 ## 一眼看清
 
 | 项 | 值 |
 |---|---|
-| 当前版本 | `0.0.1` — 首次公开发布 |
+| 当前版本 | `0.0.4` |
 | 许可证 | AGPL-3.0-only |
 | 运行时 | Rust、rustls、SQLite、内嵌 Web UI |
 | 支持主机 | Linux、macOS、Windows、Android（含 Magisk） |
 | 数据存储 | 单个 SQLite 库，单写者；单实例受支持 |
 | 入口协议 | 4 |
-| 内置驱动 crate | 12（14 个注册名） |
-| 分流策略 | 6 |
+| 随包驱动 crate | 22（24 个注册名） |
+| 路由策略 | 2 |
+| 凭证策略 | 3 |
 | 控制台语言 | English、简体中文、日本語、한국어、Português |
 
 <a id="status-honestly"></a>
 
 ## 如实说状态
-这是 **0.0.1 首次公开发布**。核心请求路径、钱包账本、控制台与部署目标已经实现并有测试，但项目不宣称 1.0 完备。
+这是 **0.0.4 版本**。核心请求路径、钱包结算、控制台与部署目标已经实现并有测试，但项目不宣称 1.0 完备。
 
 上线前有两个限制必须知道：
 
 - **只支持单实例。** SQLite 只有一个写者，进程会持有文件租约。多节点尚未支持。
-- **部分选项仍在收敛。** 当各分流腿同价时，`least_cost` 目前退化为加权选择；`fill_first` 与 `credential_major` 生成相同的尝试序列。当前语义见[分流与故障转移](../concepts/routing.md)。
+- **路由选项已收敛。** 早期版本列出六种路由策略与四种尝试策略；它们已退役，旧行保持确定含义（`failover`/`least_cost` 按 `ordered`，其余按 `weighted`/`rotate`）。当前两种路由策略与三种凭证策略见[分流与故障转移](../concepts/routing.md)。
+- **数据库离线创建。** 服务运行时从不自动迁移；首次启动前运行一次 `hermes-router migrate`，schema 升级后再次运行。
 
 其余已知限制列在[常见问题](../reference/faq.md)。
 

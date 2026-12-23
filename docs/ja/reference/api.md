@@ -81,16 +81,18 @@ Gemini のストリーミング/非ストリーミングエラーはどちらも
 | 400 | `unsupported_parameter` | 選択した上流が要求パラメーターを運べない。 |
 | 401 | `invalid_api_key` | キーがない、または不明。 |
 | 401 | `api_key_disabled` | キーは存在するが無効化されている。 |
-| 402 | `insufficient_balance` | 保留後に利用可能残高がない。 |
+| 402 | `insufficient_balance` | ウォレット残高がリクエストの必要額を下回っている。 |
 | 404 | `model_not_found` | その名前のプラットフォームモデルがない。無効なモデルは `503 model_withdrawn`、ルートがないモデルは 503 コードを返す。 |
 | 404 | `protocol_disabled` | 入口プロトコルが無効。 |
 | 422 | `modality_unsupported` | 対象の方言が要求されたモダリティを表現できない。 |
 | 429 | `rate_limit_exceeded` | 保護上限に達した。 |
-| 502 | `upstream_transport` | 上流接続またはレスポンスが失敗した。 |
+| 429 | `provider_capacity_exhausted` / `provider_credential_cooling` | 容量枯渇またはクレデンシャルが冷却中。`Retry-After` 付き。 |
+| 502 | `upstream_transport` | 上流接続、レスポンス、またはドライバーのリクエスト構築が失敗した。 |
 | 503 | `no_available_upstream` | リクエストを処理できるルートまたは認証情報がない。 |
-| 503 | `credential_unavailable` | チャネルの全認証情報が無効または期限切れ。冷却中は `no_available_upstream` として現れる。 |
+| 503 | `credential_unavailable` | プロバイダーに利用可能な認証情報がない（例：全行が無効）。 |
 | 503 | `upstream_quota_exhausted` | 上流がクォータ理由でアカウントを拒否した。 |
 | 503 | `model_withdrawn` | プラットフォームモデルがアクティブでない。 |
+| 503 | `db_busy` / `db_unavailable` | データベースの書込み競合または利用不可。 |
 
 上流のステータスコードとエラーボディはそのまま通過しません。クライアントは、入口方言でゲートウェイが構築したエンベロープを見ます。
 
@@ -108,8 +110,8 @@ Gemini のストリーミング/非ストリーミングエラーはどちらも
 | `POST /api/v1/admin/virtual-models/{id}/routes` | プラットフォームモデルを上流モデルにリンク。 |
 | `POST /api/v1/admin/users` | ユーザーを作成。 |
 | `POST /api/v1/admin/users/{id}/wallet/adjust` | USD でウォレットを調整。1000 以上は 2 人目の財務管理者が必要。 |
-| `POST /api/v1/admin/platform-wallet/inject` | プラットフォームの裏付け資金を追加（マイクロ）。 |
-| `POST /api/v1/admin/redeem-codes` | エスクローに対して引換コードを発行。 |
+| `POST /api/v1/admin/mint-requests/{id}/approve` | 2 人目の財務管理者が大きなウォレット調整を承認。 |
+| `POST /api/v1/admin/marketing/codes` | ギフトコードバッチを作成。 |
 | `POST /api/v1/keys` | ユーザーの API キーを作成（ユーザー自身の JWT のみ）。接頭辞は既定 `sk`（`api_key_prefix`）。 |
 | `POST /api/v1/admin/backup` | 整合性のある SQLite スナップショットをダウンロード。 |
 | `GET /health`, `GET /ready`, `GET /metrics` | 運用サーフェス。 |
@@ -120,5 +122,5 @@ Gemini のストリーミング/非ストリーミングエラーはどちらも
 
 ## 次に読む
 
-- [内蔵ドライバー](./drivers.md) — 12 のファーストパーティドライバー crate。
+- [同梱ドライバー](./drivers.md) — 5 つのファーストパーティと 17 の公開ベンダードライバー crate。
 - [NewAPI からの移行](../migrate/newapi.md) — これらのエンドポイントを実際の順序で。

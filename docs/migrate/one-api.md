@@ -65,4 +65,4 @@ The limits are the same as NewAPI: no key/password import, no groups/subscriptio
 ## Next
 
 - [From NewAPI](./newapi.md) — the full mapping and curl sequence.
-- [Billing & wallet](../concepts/billing.md) — quota conversion and ledger behavior.
+- [Billing & wallet](../concepts/billing.md) — quota conversion and settlement behavior.

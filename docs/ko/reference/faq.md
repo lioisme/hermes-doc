@@ -7,7 +7,7 @@ description: 최초 공개 릴리스 상태, 프로덕션 준비, 확장, 백업
 
 ## Hermes Router는 프로덕션 준비가 되었나요?
 
-**0.0.1 최초 공개 릴리스**이며 1.0이 아닙니다. 핵심 요청 경로, 지갑 원장, 콘솔은 구현되고 테스트되었지만 프로젝트가 완성도를 주장하지 않습니다. 중요한 워크로드를 올리기 전에 [상태를 솔직히 말하면](./../guide/what-is-hermes-router.md#status-honestly)와 [라우팅](./../concepts/routing.md#known-gaps)의 알려진 미비점을 읽으세요.
+**0.0.4 릴리스**이며 1.0이 아닙니다. 핵심 요청 경로, 지갑 정산, 콘솔은 구현되고 테스트되었지만 프로젝트가 완성도를 주장하지 않습니다. 중요한 워크로드를 올리기 전에 [상태를 솔직히 말하면](./../guide/what-is-hermes-router.md#status-honestly)와 [라우팅](./../concepts/routing.md#known-gaps)의 알려진 미비점을 읽으세요.
 
 ## Docker가 필요한가요?
 

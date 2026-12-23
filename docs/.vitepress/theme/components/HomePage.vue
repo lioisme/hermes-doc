@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { useData, withBase } from 'vitepress'
 import { HOME } from '../../i18n/home'
 import { pageKey, type Lang } from '../../utils/paths'
-import { ROUTING_STRATEGIES } from '../../data/drivers'
+import { CREDENTIAL_POLICIES, ROUTING_STRATEGIES } from '../../data/drivers'
 import { SITE } from '../../data/site'
 import { ADMIN_SHOTS } from '../../data/shots'
 import HeroDiagram from './HeroDiagram.vue'
@@ -145,6 +145,7 @@ hermes-router migrate --db /data/hermes-router.db`
           <p class="hr-minihead">{{ c.routing.strategiesTitle }}</p>
           <ul class="hr-chips">
             <li v-for="s in ROUTING_STRATEGIES" :key="s"><code>{{ s }}</code></li>
+            <li v-for="s in CREDENTIAL_POLICIES" :key="s"><code>{{ s }}</code></li>
           </ul>
           <a class="hr-textlink" :href="href('routing')">{{ c.routing.link }} <span aria-hidden="true">→</span></a>
         </div>

@@ -10,13 +10,15 @@ description: Docker、8 つのターゲット向けリリースバイナリ、An
 ## Docker（推奨）
 
 ```bash
+docker volume create hermes-router-data
+docker run --rm -v hermes-router-data:/data ghcr.io/lioisme/hermes-router:latest migrate
 docker run -d --name hermes-router \
   -p 2017:2017 -v hermes-router-data:/data \
   ghcr.io/lioisme/hermes-router:latest
 ```
 
 - マルチアーキテクチャ: `linux/amd64` と `linux/arm64`。
-- 環境変数は不要です。データベース、マスターキー、JWT キーは初回起動時にボリューム内で生成されます。
+- 環境変数は不要です。マスターキーと JWT キーはボリューム内で自動生成されます。データベースは上記の `migrate` コマンドで一度だけ作成します（サーバーは実行時に作成も移行もしません）。
 - 公開イメージは、ビルド済みバイナリを `scratch` ベースに組み込んだものです。リポジトリの `Dockerfile` はソースビルドと CI 用で、本番では不要です。
 - ヘルスチェック: `GET /ready`。`scratch` リリースイメージには shell がないため、オーケストレーター側でプローブを設定してください。ソースビルド用 `Dockerfile` には 30 秒の起動期間があります。
 
@@ -58,20 +60,25 @@ LD_LIBRARY_PATH=. ./hermes-router --port 2017
 
 ## ソースからビルド
 
-2 つのリポジトリを兄弟ディレクトリに置く必要があります: `hermes-router` と `hermes-core`。コアのリビジョンは `.github/hermes-core-revision` に固定されています。
+4 つのリポジトリを兄弟ディレクトリに置く必要があります: `hermes-router`、`hermes-core`、`hermes-driver`、そしてコンソールの `hermes-web`。ペアリポジトリのリビジョンは `.github/hermes-core-revision`、`.github/hermes-driver-revision`、`.github/hermes-web-revision` に固定されています。
 
 ```bash
 git clone https://github.com/lioisme/hermes-router.git hermes-router
 git clone https://github.com/lioisme/hermes-core.git hermes-core
+git clone https://github.com/lioisme/hermes-driver.git hermes-driver
+git clone https://github.com/lioisme/hermes-web.git hermes-web
 cd hermes-router
 git -C ../hermes-core checkout --detach "$(tr -d '\r\n' < .github/hermes-core-revision)"
-cd webui && npm ci && npm run build && cd ..
+git -C ../hermes-driver checkout --detach "$(tr -d '\r\n' < .github/hermes-driver-revision)"
+git -C ../hermes-web checkout --detach "$(tr -d '\r\n' < .github/hermes-web-revision)"
+(cd ../hermes-web && npm ci && npm run build)
+node scripts/webui_sync.mjs --from ../hermes-web/dist
 cargo build --release -p hermes-router-server
 # binary: target/release/hermes-router
 ```
 
 ::: warning 先にフロントエンドをビルドする
-`webui/dist` は `rust-embed` のコンパイル時入力です。これがないと、サーバーをビルドするすべての Cargo コマンドが失敗します。フロントエンドのソースを変更した後は、`webui/dist` を再ビルドし、ゲートウェイを再コンパイルしてください。ソースを編集しただけでは、埋め込みコンソールは変わりません。
+`webui/dist` は `rust-embed` のコンパイル時入力で、ビルド済みの `hermes-web` から `scripts/webui_sync.mjs` が生成します — 手で編集しないでください。コンソールのソースを変更した後は、`hermes-web` を再ビルドし、同期スクリプトを再実行してから、ゲートウェイを再コンパイルしてください。
 :::
 
 ワークスペースは Rust `1.96.0`（`rust-toolchain.toml` で固定）と、コンソール用に Node.js `>= 22` を使用します。
@@ -115,7 +122,7 @@ WantedBy=multi-user.target
    ```bash
    ./hermes-router migrate --db /data/hermes-router.db
    ```
-   スキーマの整合性チェックを行い、失敗後はそれ以上変更しません（旧世代はチェック前に修復されます）。成功した場合にのみ新しいスキーマ世代を書き込みます。
+   空のデータベースはベースラインから作成されます（世代 38）。既存の 35–37 世代は 1 トランザクションで 35→36→37→38 のチェーンを進みます。他の世代は拒否され fail-closed します。`--dry-run` / `--status` で書き込まずに確認できます。
 4. 新しいバイナリを起動し、`GET /ready` を確認します。
 
 Magisk モジュールとリリースプロセスも同じ順序を適用します。実行時の自動マイグレーションはありません。

@@ -12,11 +12,13 @@ description: Docker로 Hermes Router를 실행하고, 첫 관리자를 만들고
 - Docker 또는 사용하는 플랫폼의 릴리스 바이너리.
 - 호스트의 `2017` 포트가 비어 있어야 합니다.
 - 업스트림 공급자 베이스 URL과 API 키. OpenAI 호환 공급자면 무엇이든 되며, 예제에서는 내장 `agnes` 드라이버를 사용합니다.
-- 환경 변수는 필요 없습니다. 데이터베이스, 마스터 키, JWT 키는 첫 시작 시 생성됩니다.
+- 환경 변수는 필요 없습니다. 마스터 키와 JWT 키는 자동 생성됩니다. 데이터베이스는 첫 시작 전에 `migrate`로 한 번 생성해야 합니다.
 
 ## 1. 게이트웨이 실행
 
 ```bash
+docker volume create hermes-router-data
+docker run --rm -v hermes-router-data:/data ghcr.io/lioisme/hermes-router:latest migrate
 docker run -d --name hermes-router \
   -p 2017:2017 -v hermes-router-data:/data \
   ghcr.io/lioisme/hermes-router:latest
@@ -48,7 +50,7 @@ curl -fsS http://127.0.0.1:2017/ready
 2. **업스트림 모델** — 해당 공급자로 보내는 모델 ID(예: `agnes-2.0-flash`). 콘솔에서 직접 입력하는 대신 공급자의 `/models` 목록을 가져올 수 있습니다.
 3. **플랫폼 모델** — 호출자가 사용할 모델 이름(예: `my-model`). 입력, 출력, 캐시 가격을 100만 토큰당 USD로 지정합니다.
 4. **라우팅 규칙** — 플랫폼 모델을 하나 이상의 업스트림 모델에 연결하고 가중치와 우선순위를 정합니다.
-5. **지갑** — **플랫폼 계정**에서 계정에 크레딧을 넣거나 사용자를 위한 교환 코드를 만듭니다.
+5. **지갑** — 관리자 지갑 조정으로 계정에 크레딧을 넣거나 사용자에게 기프트 코드를 발급합니다.
 6. **API 키** — **API 키** 화면에서 키를 만들어 복사합니다. 전체 값은 생성 시 반환되며 본인이 나중에 다시 볼 수 있습니다.
 
 첫 실행이라면 이 모든 것을 공급자 하나, 업스트림 모델 하나, 플랫폼 모델 하나, 라우트 하나에 담을 수 있습니다.
@@ -78,8 +80,8 @@ curl http://127.0.0.1:2017/v1/chat/completions \
 | 증상 | 보통의 의미 |
 |---|---|
 | `model_not_found` | 해당 이름의 플랫폼 모델이 없습니다. 비활성 모델은 `503 model_withdrawn`, 라우트가 없는 모델은 503 코드를 반환합니다. |
-| `no_available_upstream` | 모든 라우트 레그 또는 자격 증명이 쿨다운, 비활성, 용량 소진 상태입니다. |
-| `insufficient_balance` | 예약 금액을 빼고 나면 지갑에 사용 가능한 잔액이 없습니다. |
+| `no_available_upstream` | 라우트 레그나 자격 증명이 요청을 처리할 수 없습니다: 비활성 자격 증명, 프로세스 내 쿨다운 또는 용량 소진. |
+| `insufficient_balance` | 요청 견적을 커버할 지갑 잔액이 부족합니다. |
 | `invalid_api_key` | 키가 없거나 알 수 없습니다. 비활성 키는 `api_key_disabled`를 반환합니다. |
 | 관리 페이지의 401 | API 키는 `/v1/*`와 사용량/카탈로그 경로에서 허용됩니다. 관리면에는 JWT 세션이 필요합니다. |
 
@@ -87,4 +89,4 @@ curl http://127.0.0.1:2017/v1/chat/completions \
 
 - [클라이언트 연결](./clients.md) — Claude Code, Gemini SDK, Cursor 등.
 - [설정](./configure.md) — 포트, 데이터 디렉터리, 비밀 값, 프록시.
-- [청구와 지갑](../concepts/billing.md) — 예약, 정산, 원장의 동작 방식.
+- [청구와 지갑](../concepts/billing.md) — 요청 최종 정산과 지갑 명세의 동작 방식.

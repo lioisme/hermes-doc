@@ -7,7 +7,7 @@ description: 首次公开发布状态、生产可用性、扩容、备份、密�
 
 ## 生产可用了吗？
 
-这是 **0.0.1 首次公开发布**，不是 1.0。核心请求路径、钱包账本与控制台已经实现并有测试，但项目不宣称完备。把关键业务放上去之前，请先读[如实说状态](./../guide/what-is-hermes-router.md#status-honestly)与[分流已知差距](./../concepts/routing.md#known-gaps)。
+这是 **0.0.4 版本**，不是 1.0。核心请求路径、钱包结算与控制台已经实现并有测试，但项目不宣称完备。把关键业务放上去之前，请先读[如实说状态](./../guide/what-is-hermes-router.md#status-honestly)与[分流已知差距](./../concepts/routing.md#known-gaps)。
 
 ## 必须用 Docker 吗？
 

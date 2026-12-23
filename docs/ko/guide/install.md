@@ -10,13 +10,15 @@ description: Docker, 8개 대상의 릴리스 바이너리, Android Magisk 모�
 ## Docker (권장)
 
 ```bash
+docker volume create hermes-router-data
+docker run --rm -v hermes-router-data:/data ghcr.io/lioisme/hermes-router:latest migrate
 docker run -d --name hermes-router \
   -p 2017:2017 -v hermes-router-data:/data \
   ghcr.io/lioisme/hermes-router:latest
 ```
 
 - 멀티 아키텍처: `linux/amd64` 및 `linux/arm64`.
-- 환경 변수가 필요 없습니다. 데이터베이스, 마스터 키, JWT 키는 첫 시작 시 볼륨 안에서 생성됩니다.
+- 환경 변수가 필요 없습니다. 마스터 키와 JWT 키는 볼륨 안에서 자동 생성됩니다. 데이터베이스는 위 `migrate` 명령으로 한 번 생성해야 합니다(서버는 런타임에 생성하거나 마이그레이션하지 않습니다).
 - 게시된 이미지는 `scratch` 베이스에 미리 빌드한 바이너리를 얹어 조립합니다. 저장소의 `Dockerfile`은 소스 빌드와 CI용이며 프로덕션에 필요하지 않습니다.
 - 상태 확인: `GET /ready`. `scratch` 릴리스 이미지에는 셸이 없으므로 오케스트레이터에서 프로브를 설정하세요. 소스 빌드용 `Dockerfile`에는 30초 시작 유예가 있습니다.
 
@@ -58,20 +60,25 @@ LD_LIBRARY_PATH=. ./hermes-router --port 2017
 
 ## 소스에서 빌드
 
-두 저장소가 형제 디렉터리에 있어야 합니다: `hermes-router`와 `hermes-core`. 코어 리비전은 `.github/hermes-core-revision`에 고정되어 있습니다.
+네 저장소가 형제 디렉터리에 있어야 합니다: `hermes-router`, `hermes-core`, `hermes-driver`, 콘솔 `hermes-web`. 페어 저장소의 리비전은 `.github/hermes-core-revision`, `.github/hermes-driver-revision`, `.github/hermes-web-revision`에 고정되어 있습니다.
 
 ```bash
 git clone https://github.com/lioisme/hermes-router.git hermes-router
 git clone https://github.com/lioisme/hermes-core.git hermes-core
+git clone https://github.com/lioisme/hermes-driver.git hermes-driver
+git clone https://github.com/lioisme/hermes-web.git hermes-web
 cd hermes-router
 git -C ../hermes-core checkout --detach "$(tr -d '\r\n' < .github/hermes-core-revision)"
-cd webui && npm ci && npm run build && cd ..
+git -C ../hermes-driver checkout --detach "$(tr -d '\r\n' < .github/hermes-driver-revision)"
+git -C ../hermes-web checkout --detach "$(tr -d '\r\n' < .github/hermes-web-revision)"
+(cd ../hermes-web && npm ci && npm run build)
+node scripts/webui_sync.mjs --from ../hermes-web/dist
 cargo build --release -p hermes-router-server
 # binary: target/release/hermes-router
 ```
 
 ::: warning 프런트엔드를 먼저 빌드하세요
-`webui/dist`는 `rust-embed`의 컴파일 시점 입력입니다. 이 파일이 없으면 서버를 빌드하는 모든 Cargo 명령이 실패합니다. 프런트엔드 소스를 바꾼 뒤에는 `webui/dist`를 다시 빌드하고 게이트웨이를 재컴파일해야 합니다. 소스만 편집해서는 내장 콘솔이 바뀌지 않습니다.
+`webui/dist`는 `rust-embed`의 컴파일 시점 입력이며, 빌드된 `hermes-web`에서 `scripts/webui_sync.mjs`가 생성합니다 — 직접 편집하지 마세요. 콘솔 소스를 바꾼 뒤에는 `hermes-web`을 다시 빌드하고 동기화 스크립트를 다시 실행한 다음 게이트웨이를 재컴파일해야 합니다.
 :::
 
 워크스페이스는 Rust `1.96.0`(`rust-toolchain.toml`에 고정)과 콘솔용 Node.js `>= 22`를 사용합니다.
@@ -115,7 +122,7 @@ WantedBy=multi-user.target
    ```bash
    ./hermes-router migrate --db /data/hermes-router.db
    ```
-   스키마 동등성 검사를 수행하고, 실패 후에는 더 이상 변경하지 않습니다(레거시 세대는 검사 전에 복구됨). 성공할 때만 새 스키마 세대를 기록합니다.
+   빈 데이터베이스는 베이스라인에서 생성됩니다(세대 38). 기존 35–37 세대는 한 트랜잭션에서 35→36→37→38 체인을 진행합니다. 다른 세대는 거부되고 fail-closed합니다. `--dry-run` / `--status`로 쓰기 없이 확인합니다.
 4. 새 바이너리를 시작하고 `GET /ready`를 확인합니다.
 
 Magisk 모듈과 릴리스 절차도 같은 순서를 따릅니다. 런타임 자동 마이그레이션은 없습니다.

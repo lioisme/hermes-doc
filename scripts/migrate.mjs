@@ -437,37 +437,16 @@ async function ensureKeys(token) {
   }
 }
 
-async function ensureRedeemCodes(token) {
+async function ensureRedeemCodes(_token) {
   for (const item of bundle.redeemCodes || []) {
     addPlan('redeemCodes', item)
-    if (dryRun) continue
-    const res = await api('POST', '/api/v1/admin/redeem-codes', token, {
-      count: Number(item.count || 1),
-      value: Number(item.valueUsd ?? item.value ?? 0),
-      max_uses: Number(item.maxUses ?? item.max_uses ?? 1),
-      memo: 'migration',
-    })
-    if (res.status !== 201 && res.status !== 200) {
-      report.warnings.push(`redeem codes: ${res.status} ${res.text.slice(0, 160)}`)
-      continue
-    }
-    state.redeemCodes.push(...(res.json?.codes || []))
-    saveState()
+    report.warnings.push('redeem codes are not imported; re-mint them as gift code batches in the console')
   }
 }
 
 async function main() {
-  if (bundle.platformInjectUsd && !state.injected) {
-    addPlan('walletCredits', { platformInjectUsd: Number(bundle.platformInjectUsd) })
-    if (!dryRun) {
-      const res = await api('POST', '/api/v1/admin/platform-wallet/inject', await loginAdminCached(), {
-        amount_micros: Math.round(Number(bundle.platformInjectUsd) * 1_000_000),
-        memo: 'migration float',
-      })
-      if (res.status !== 200 && res.status !== 201) throw new Error(`platform inject: ${res.status} ${res.text.slice(0, 200)}`)
-      state.injected = true
-      saveState()
-    }
+  if (bundle.platformInjectUsd) {
+    report.warnings.push('platformInjectUsd ignored: the platform wallet was retired; credit users directly')
   }
 
   let token = await loginAdminCached()

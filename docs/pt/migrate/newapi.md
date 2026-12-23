@@ -90,12 +90,8 @@ Isto pressupõe a base de rácio predefinida de `$0.002 / 1K tokens`. Se a orige
 
 - Crie cada utilizador com uma palavra-passe temporária que cumpra a política de destino (predefinição: pelo menos 8 caracteres com maiúscula, minúscula e dígito).
 - Credite `balance_usd` com `POST /api/v1/admin/users/{id}/wallet/adjust`.
-- Um único ajuste de **1000 USD ou mais** devolve `202` e precisa de um segundo administrador financeiro. Para saldos maiores, divida em vários ajustes abaixo de 1000, emita códigos de resgate ou crie um segundo administrador financeiro ao nível da base de dados.
-- A carteira da plataforma começa em zero com um limite negativo de 10,000 USD. Se a soma dos saldos migrados exceder esse valor, injete fundos de plataforma primeiro:
-  ```bash
-  POST /api/v1/admin/platform-wallet/inject
-  {"amount_micros": 1000000000, "memo": "newapi migration float"}
-  ```
+- Um único ajuste de **1000 USD ou mais** devolve `202` e precisa de aprovação de um segundo administrador financeiro em `/api/v1/admin/mint-requests/{id}/approve`. Para saldos maiores, divida em vários ajustes abaixo de 1000 ou crie um segundo administrador financeiro ao nível da base de dados.
+- Não há carteira ou conta da plataforma a pré-financiar: os saldos dos utilizadores são registados diretamente como extratos da carteira no crédito, e a utilização não coberta torna-se um valor a receber explícito.
 
 ## Executar a migração
 
@@ -294,4 +290,4 @@ Descarregar: <a href="/skills/migrate-to-hermes-router.md"><code>/skills/migrate
 ## Seguinte
 
 - [Migrar a partir do Sub2API](./sub2api.md) — contas de subscrição em vez de canais.
-- [Faturação e carteira](../concepts/billing.md) — reservas, liquidação e conservação.
+- [Faturação e carteira](../concepts/billing.md) — liquidação no fim do pedido e extratos da carteira.

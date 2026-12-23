@@ -117,7 +117,7 @@ curl http://127.0.0.1:2017/v1/models
 | Base URL ends in `/v1` for Anthropic or Gemini | Use the gateway origin; the client appends the protocol path. |
 | Sending `sk-…` to a management API | API keys work on `/v1/*` and usage/catalog routes; management uses JWT sessions. |
 | Expecting per-key model allowlists | Hermes keys do not carry model or IP allowlists; those are not implemented. |
-| Expecting subscription plans | There is no subscription domain; use the wallet and redeem codes. |
+| Expecting subscription plans | There is no subscription domain; use the wallet, gift codes and quota cards. |
 
 ## Next
 

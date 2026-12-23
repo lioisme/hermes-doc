@@ -81,16 +81,18 @@ Gemini 的流式与非流式错误都使用 Google RPC 信封；客户端可按 
 | 400 | `unsupported_parameter` | 选中的上游无法承载请求参数。 |
 | 401 | `invalid_api_key` | 密钥缺失或未知。 |
 | 401 | `api_key_disabled` | 密钥存在但已停用。 |
-| 402 | `insufficient_balance` | 扣掉预扣后没有可用余额。 |
+| 402 | `insufficient_balance` | 钱包余额低于请求所需金额。 |
 | 404 | `model_not_found` | 没有该名称的平台模型。未启用的模型返回 `503 model_withdrawn`；没有分流腿的模型返回 503 错误码。 |
-| 404 | `protocol_disabled` | 入口协议已停用。 |
-| 422 | `modality_unsupported` | 目标方言无法表达请求的模态。 |
+| 404 | `protocol_disabled` | 入口协议已禁用。 |
+| 422 | `modality_unsupported` | 目标方言无法表达请求的多模态。 |
 | 429 | `rate_limit_exceeded` | 触发保护性限流。 |
-| 502 | `upstream_transport` | 上游连接或响应失败。 |
+| 429 | `provider_capacity_exhausted` / `provider_credential_cooling` | 容量耗尽或凭证冷却中；带 `Retry-After`。 |
+| 502 | `upstream_transport` | 上游连接、响应或驱动构建请求失败。 |
 | 503 | `no_available_upstream` | 没有可服务请求的路由或凭证。 |
-| 503 | `credential_unavailable` | 渠道的所有凭证都已停用或过期。冷却中的凭证表现为 `no_available_upstream`。 |
+| 503 | `credential_unavailable` | 提供商没有可用凭证（例如全部行停用）。 |
 | 503 | `upstream_quota_exhausted` | 上游因额度拒绝账号。 |
 | 503 | `model_withdrawn` | 平台模型未启用。 |
+| 503 | `db_busy` / `db_unavailable` | 数据库写竞争或不可用。 |
 
 上游状态码与错误体不会原样透传。客户端看到的是网关按入口方言重建的信封。
 
@@ -108,8 +110,8 @@ Gemini 的流式与非流式错误都使用 Google RPC 信封；客户端可按 
 | `POST /api/v1/admin/virtual-models/{id}/routes` | 把平台模型接到上游模型。 |
 | `POST /api/v1/admin/users` | 创建用户。 |
 | `POST /api/v1/admin/users/{id}/wallet/adjust` | 以 USD 调整钱包；≥1000 需第二财务管理员。 |
-| `POST /api/v1/admin/platform-wallet/inject` | 给平台账户注入备付（micros）。 |
-| `POST /api/v1/admin/redeem-codes` | 以备付铸造兑换码。 |
+| `POST /api/v1/admin/mint-requests/{id}/approve` | 第二名财务管理员批准大额钱包调整。 |
+| `POST /api/v1/admin/marketing/codes` | 创建兑换码批次。 |
 | `POST /api/v1/keys` | 创建用户 API 密钥（仅用户本人 JWT）。前缀默认 `sk`（`api_key_prefix`）。 |
 | `POST /api/v1/admin/backup` | 下载一致的 SQLite 快照。 |
 | `GET /health`、`GET /ready`、`GET /metrics` | 运维面。 |
@@ -120,5 +122,5 @@ Gemini 的流式与非流式错误都使用 Google RPC 信封；客户端可按 
 
 ## 下一步
 
-- [内置驱动](./drivers.md) — 12 个第一方驱动 crate。
+- [随包驱动](./drivers.md) — 5 个第一方与 17 个公开厂商驱动 crate。
 - [从 NewAPI 迁移](../migrate/newapi.md) — 这些端点的真实执行序列。

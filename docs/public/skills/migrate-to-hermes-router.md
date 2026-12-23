@@ -63,7 +63,6 @@ Create one normalized bundle. Do not hand-write credentials into a committed fil
 ```json
 {
   "source": "newapi",
-  "platformInjectUsd": 100,
   "users": [
     { "username": "alice", "email": "alice@example.com", "password": "TEMP#Passw0rd", "balanceUsd": 25, "keyName": "migrated-key" }
   ],
@@ -99,7 +98,6 @@ Normalization rules:
 - **Model names:** keep public names stable. One platform model per public name.
 - **Priority/weight:** move them to route legs (per platform model), not the provider.
 - **Users:** use temporary passwords ≥16 characters with upper/lower/digit. Never reuse a source password hash.
-- **Platform float:** if the sum of migrated balances exceeds 10,000 USD, set `platformInjectUsd` so the platform wallet can back the credits.
 
 ## Phase 1b — NewAPI extraction (practised, not theoretical)
 
@@ -264,8 +262,8 @@ Guardrails:
 
 - The importer writes a state file under `private/evidence/` and is idempotent for providers, upstream models, platform models, routes, users and wallet credits. Keep the state file for reruns.
 - API keys are reissued per user and written to a `0600` file. Deliver them through a secure channel; do not paste them into chat.
-- A wallet adjustment of 1000 USD or more needs a second finance admin. Use `--max-adjust-usd 999` (default) to split; if the target has only one admin, split into multiple calls or mint redeem codes.
-- If the platform wallet lacks backing, inject funds before crediting users.
+- A wallet adjustment of 1000 USD or more needs a second finance admin. Use `--max-adjust-usd 999` (default) to split; if the target has only one admin, split into multiple calls.
+- There is no platform wallet or platform account to pre-fund; credit users directly with wallet adjustments. Old redeem codes are not imported; re-mint them as gift code batches in the console.
 
 ## Phase 3 — verify (do not skip)
 
@@ -286,7 +284,7 @@ If any check fails, stop. Do not cut over.
 
 1. Keep the source running and read-only.
 2. Change client base URLs, keys and model names during the maintenance window. Old keys do not work at the target.
-3. Watch error rate, credential health, usage rows and wallet integrity for one billing cycle.
+3. Watch error rate, failure classes/cooldown state, usage rows and wallet statements for one billing cycle.
 4. Rollback = switch clients back to the source. Hermes data does not need reverse migration; the source kept its history.
 5. After the observation window, archive the source database and retire it.
 

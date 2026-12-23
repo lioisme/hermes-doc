@@ -19,13 +19,16 @@ Hermes Router 按一个顺序读配置：
 | `--config <path>` | 可选配置文件。 |
 | `--bind <addr>` | 监听地址。默认 `0.0.0.0`。 |
 | `--port <port>` | 监听端口。默认 `2017`。 |
-| `--public-base-url <url>` | 公开 origin，用于链接与回调。留空表示从请求 host 推导。 |
+| `--public-base-url <url>` | 公开 origin，用于链接与 OAuth 回调。留空表示从请求 host 推导。 |
+| `--console-base-url <url>` | 控制台 origin，用于 OAuth 重定向与支付 return URL。 |
 | `--trusted-proxy <cidr>` | 受信反向代理 CIDR；可重复，逐个追加；环回始终受信。 |
-| `migrate` | 离线 schema 迁移子命令。 |
+| `migrate [--dry-run\|--status]` | 离线建库/迁移（代次 38；链 35→38）。服务本身从不创建或迁移数据库。 |
+| `restore` | 停服后应用已上传的待恢复库。 |
+| `retention` | 为外部调度器执行一次显式保留清理。 |
 
 ```bash
-./hermes-router --db /data/hermes-router.db --bind 127.0.0.1 --port 2017
 ./hermes-router migrate --db /data/hermes-router.db
+./hermes-router --db /data/hermes-router.db --bind 127.0.0.1 --port 2017
 ```
 
 ## 环境变量
@@ -40,6 +43,9 @@ Hermes Router 按一个顺序读配置：
 | `HERMES_ROUTER_ENV` | `dev` | `production` 会设置 `Secure` Cookie 并启用数据分叉守卫；日志另行配置。 |
 | `HERMES_ROUTER_DEPLOYMENT_ROLE` | `standalone` | `standalone`、`staging` 或 `test-replica`；`/ready` 会暴露该值。 |
 | `HERMES_ROUTER_PUBLIC_BASE_URL` | 空 | 外部 origin；非法值启动失败。 |
+| `HERMES_ROUTER_CONSOLE_BASE_URL` | 空 | 控制台 origin，用于 OAuth 重定向与支付 return URL。 |
+| `HERMES_ROUTER_CORS_ALLOWED_ORIGINS` | 空 | 逗号分隔的允许 origin；空表示禁用跨域访问。 |
+| `HERMES_ROUTER_WEBUI_ENABLED` | `true` | `false` 只提供 REST API，文档路由返回 JSON 404。 |
 | `HERMES_ROUTER_TRUSTED_PROXIES` | 空 | 逗号分隔的 CIDR。 |
 | `HERMES_ROUTER_CHANNEL_SECRET` | 自动 | 上游凭证、支付与邮件密文的主密钥。留空则生成 `hermes-router.secret`。 |
 | `JWT_SECRET` | 自动 | HS256 签名密钥。留空则生成 `hermes-router.jwt-secret`。 |
@@ -48,8 +54,12 @@ Hermes Router 按一个顺序读配置：
 | `HERMES_ROUTER_DB_BUSY_TIMEOUT_MS` | `10000` | 等待单写者的时间。 |
 | `HERMES_ROUTER_METRICS_TOKEN` | 空 | 远程 `/metrics` 的 Bearer token；空表示仅环回。 |
 | `HERMES_ROUTER_LOG_FORMAT` | text | `json` 输出结构化日志。 |
-| `HERMES_ROUTER_LOG_DIR` | 空 | 按日滚动日志目录；空表示只写 stdout。 |
+| `HERMES_ROUTER_LOG_MODE` | 有日志目录时 `both`，否则 `stdout` | `stdout`、`file` 或 `both`。 |
+| `HERMES_ROUTER_LOG_DIR` | 空 | 按日滚动日志目录；空表示关闭文件写入。 |
+| `HERMES_ROUTER_LOG_RETAIN_DAYS` | `14` | 轮转文件保留天数（1–90）；启动时清理过期文件。 |
 | `STATIC_DIR` | 空 | 从文件系统提供控制台，而不是内嵌副本。 |
+| `HERMES_ROUTER_ARCHIVE_ENABLED` | `true` | 热行数超预算时冷归档已结算调用日志。 |
+| `HERMES_ROUTER_ARCHIVE_DIR` | `<db 目录>/archive` | 冷归档目录。 |
 | `RUST_LOG` | `info` | tracing 过滤器。 |
 | `MIMALLOC_PURGE_DELAY` | — | `0` 及时归还内存，便于稳定 RSS。 |
 
@@ -73,11 +83,18 @@ PORT=2018 ./hermes-router --port 2019
 | `hermes-router.db-wal`、`-shm` | WAL 与共享内存文件。 |
 | `hermes-router.secret` | 凭证、支付、邮件密文的主密钥。 |
 | `hermes-router.jwt-secret` | JWT 签名密钥。 |
-| `hermes-router.installed` | 安装标记，使首次启动初始化幂等。 |
 | `{db}.lock` | 单实例文件租约。 |
 | `{db}.pending-restore` | 等待重启接管的已上传数据库。 |
 
-不要把它当缓存。删除它就删除了安装、用户、账本，以及解密凭证的能力。
+不要把它当缓存。删除它就删除了用户、调用、钱包流水，以及解密凭证的能力。
+
+## 提供商出网代理
+
+提供商实例可在 `config.proxy_url` 携带出网代理。它从不存进 `config`：密封进 `provider_instances.proxy_url_cipher`（AAD 绑定行 id），只返回 `proxy_url_hint`（`scheme://host:port`）与 `has_proxy_url`。`GET /api/v1/admin/provider-instances/{id}/proxy-url/reveal` 返回明文并记录审计事件。驱动必须声明 `egress_proxy_allowed`。
+
+- `http://`、`https://`、`socks5://`、`socks5h://` 传给驱动 HTTP 栈。
+- `vless://` 链接（支持 REALITY 与 Vision；`X25519MLKEM768` 混合密钥共享）由进程内回环 SOCKS5 桥承载，首次使用时懒启动。
+- 非法或不支持的值以 `proxy_misconfigured` 或 `proxy_unsupported` fail-closed；网关绝不静默直连。
 
 ## 健康与可观测性
 

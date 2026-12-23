@@ -17,13 +17,13 @@ O Hermes Router é um único processo com quatro responsabilidades: servir a API
                     │    ingress      │  auth, body limits, protocol adapters
                     └────────┬────────┘
                     ┌────────▼────────┐
-                    │    invoker      │  hold → route → call → meter → settle
+                    │    invoker      │  route → call → meter → settle
                     └────────┬────────┘
         ┌───────────────────┼───────────────────┐
         │                   │                   │
  ┌──────▼──────┐    ┌───────▼───────┐   ┌───────▼───────┐
- │ providers   │    │ wallet/ledger │   │ SQLite (WAL)  │
- │ 12 drivers  │    │ micro-USD     │   │ single writer │
+ │ providers   │    │ wallet/statement │   │ SQLite (WAL)  │
+ │ 22 drivers  │    │ micro-USD     │   │ single writer │
  └─────────────┘    └───────────────┘   └───────────────┘
                     ┌───────────────────────────────┐
                     │ embedded Vue console (rust-embed) │
@@ -36,7 +36,7 @@ O Hermes Router é um único processo com quatro responsabilidades: servir a API
 |---|---|
 | Interface HTTP | Rotas Axum, middleware, IDs de pedido, limites de corpo, streaming. |
 | Adaptadores de entrada | Analisar OpenAI Chat, Responses, Anthropic Messages e Gemini; preservar os corpos do mesmo protocolo. |
-| Invoker | O único caminho de chamada upstream. Verifica a carteira, reserva fundos, seleciona uma rota, chama, mede e escreve no livro-razão. |
+| Invoker | O único caminho de chamada upstream. Verifica a carteira só em leitura, seleciona uma rota, chama, mede e confirma a liquidação no fim do pedido numa transação curta. |
 | Serviços de domínio | Identidade, utilizadores, comércio, correio, anúncios, OAuth, pagamentos, análise de utilização. |
 | Consola | Vue 3 + shadcn-vue, compilada para o binário por `rust-embed`. |
 | Superfície de operações | `/health`, `/ready`, `/metrics`, cópia de segurança/restauro, migração offline. |
@@ -45,40 +45,39 @@ Não há Redis, nem fila de mensagens, nem ORM, nem segundo cliente HTTP. São r
 
 ## Caminho do pedido
 
-1. **Autenticar.** Uma sessão JWT ou uma chave `sk-` por utilizador. Os predicados de proprietário fazem parte do SQL que lê as linhas pertencentes ao utilizador.
-2. **Admitir.** Verificar o estado do modelo de plataforma e o portão de saldo só de leitura.
-3. **Encaminhar.** Construir uma cadeia candidata: modelo de plataforma → perna da rota → modelo upstream → provedor → endpoint → credencial.
-4. **Reservar.** Reservar um montante em micro-USD da carteira após escolher a rota e imediatamente antes da chamada upstream. Uma reserva não é uma transação e não altera o saldo; o saldo disponível é `balance − held`.
-5. **Chamar.** Usar o protocolo nativo quando o provedor o suporta. Converter apenas quando os dialetos de entrada e saída diferem e a conversão está ativada.
-6. **Medir.** Ler os tokens de prompt, de conclusão e em cache a partir da utilização upstream; assinalar a utilização estimada quando o upstream a omite.
-7. **Liquidar.** Escrever uma transação de utilização idempotente, atualizar o livro-razão de partidas dobradas, creditar o rendimento do produtor e registar um valor a receber se o saldo não cobriu a chamada.
+1. **Autenticar.** Sessão JWT (validada contra o utilizador, `token_version` e a linha `user_sessions` do `sid`) ou chave `sk-` por utilizador. Os predicados de proprietário fazem parte do SQL que lê linhas do utilizador.
+2. **Admitir.** Verificar o estado do modelo de plataforma e o portão de saldo só em leitura; uma reserva em memória opcional acompanha a exposição em voo por pedido.
+3. **Encaminhar.** Construir a cadeia de candidatos: modelo de plataforma → perna de rota (ordem da política, posição) → modelo upstream → provedor → endpoint → credencial (política, prioridade, peso, posição).
+4. **Chamar.** Usar o protocolo nativo quando o provedor o suporta. Converter apenas quando os dialetos de entrada e saída diferem e a conversão está ativa. Falhas classificadas podem avançar para o candidato seguinte dentro do orçamento de retry do pedido.
+5. **Medir.** Ler tokens de prompt, conclusão e cache da utilização upstream; assinalar utilização estimada quando o upstream a omite.
+6. **Liquidar.** Confirmar uma transação terminal curta: facto imutável da chamada, débito condicional da carteira, linha de utilização, consumo de cartão de quota e crédito opcional do produtor; o remanescente não coberto torna-se uma linha explícita em `platform_receivables`.
 
-O preço é capturado no início do pedido. Uma alteração de preço posterior não reescreve uma linha histórica.
+O preço é capturado no início do pedido. Uma alteração posterior de preço não reescreve o histórico.
 
 ## Modelo de dados num parágrafo
 
-Uma **instância de provedor** é uma ligação upstream configurada (driver, URL base, credenciais). Cada provedor tem **modelos upstream** — os IDs de rede enviados para esse upstream. Um **modelo de plataforma** é o nome que os seus chamadores veem, com preços e um conjunto de **pernas de rota** apontando para modelos upstream. Uma perna de rota transporta peso e prioridade. Uma **credencial** pertence a um provedor; a sua saúde é persistida separadamente. Uma **carteira** pertence a um utilizador; cada movimento de dinheiro é uma transação apenas de adição mais uma entrada no livro-razão, exceto as injeções explícitas da plataforma.
+Uma **instância de provedor** é uma ligação upstream configurada (driver, Base URL, política de credenciais e credenciais). Cada provedor tem **modelos upstream** — os IDs de wire enviados a esse upstream. Um **modelo de plataforma** é o nome que os chamadores veem, com preços, política de encaminhamento e um conjunto de **pernas de rota** que apontam para modelos upstream. A perna de rota tem posição, prioridade e peso; a **credencial** pertence ao provedor com factos de agendamento (prioridade, peso, posição) e um interruptor explícito de ativação. Não há tabela de saúde persistida: falhas alimentam estado de cooldown local ao processo. A **carteira** pertence a um utilizador: um saldo gastável mais o extrato append-only `wallet_transactions`; utilização não coberta torna-se uma linha `platform_receivables`.
 
 ## Armazenamento de escritor único
 
-- SQLite com WAL, `synchronous=NORMAL`, chaves estrangeiras ativadas.
+- SQLite com WAL, `synchronous=NORMAL`, chaves estrangeiras ativas.
 - Um processo por base de dados. Um lease de ficheiro `{db}.lock` é obtido antes de qualquer caminho de escrita; um segundo processo falha rapidamente.
-- As escritas são serializadas. `busy_timeout` espera; não torna os escritores concorrentes seguros.
-- Não é efetuada migração de esquema em tempo de execução. `hermes-router migrate` atualiza uma base de dados existente offline.
+- O pool de ligações (`DB_MAX_CONNECTIONS`, padrão 8) serve leitores concorrentes; as escritas serializam no único escritor SQLite. `busy_timeout` espera; não torna escritores concorrentes seguros.
+- Não há migração de esquema em runtime. `hermes-router migrate` cria ou atualiza a base de dados offline (geração atual 38, cadeia 35→38). O arranque apenas verifica a igualdade de geração e falha fechado.
 
-Este é o principal compromisso de escalabilidade. Só uma instância é suportada. A operação multi-nó exigiria externalizar os limites de taxa, o cursor SWRR e os buffers de decisão; não está implementada.
+Esta é a principal troca de escalabilidade. Uma instância é suportada. Operação multi-nó exigiria externalizar limites de taxa, o cursor SWRR e buffers de decisão; não está implementada.
 
 ## Fronteira do hermes-core
 
-O `hermes-core` é um workspace de biblioteca, não um serviço. É responsável por:
+`hermes-core` é um workspace de biblioteca, não um serviço. Possui:
 
 - algoritmos de encaminhamento e estado técnico local ao processo
-- adaptadores de protocolo e tipos de rede canónicos
-- contratos de drivers e política de transporte
-- aritmética de preços com inteiros
-- resumos genéricos de utilização e analisadores de catálogo de modelos
+- adaptadores de protocolo e tipos de wire canónicos
+- contratos de driver e política de transporte
+- aritmética inteira de preços
+- resumos genéricos de utilização e parsers de catálogo de modelos
 
-O `hermes-router` detém a aplicação: esquemas, identidade, permissões, registos do ciclo de vida dos pedidos, liquidação, tabelas de preços, credenciais, a consola e a implementação. A fronteira está documentada em `docs/CORE_BOUNDARY.md` e é imposta por uma barreira de dependências.
+`hermes-router` possui a aplicação: esquemas, identidade, permissões, registos de ciclo de vida de pedidos, liquidação, livros de preços, credenciais, a consola incorporada e a implementação. O código da consola vive no repositório irmão `hermes-web` e é incorporado em tempo de compilação. A fronteira está documentada em `docs/CORE_BOUNDARY.md` e imposta por um portão de dependências.
 
 ## O que o binário não inclui
 
@@ -90,5 +89,5 @@ O `hermes-router` detém a aplicação: esquemas, identidade, permissões, regis
 ## Seguinte
 
 - [Encaminhamento e failover](./routing.md) — como a cadeia candidata é ordenada.
-- [Faturação e carteira](./billing.md) — como funcionam as reservas e a liquidação.
+- [Faturação e carteira](./billing.md) — como funciona a liquidação no fim do pedido.
 - [Operar e monitorizar](./../guide/operate.md) — saúde, cópias de segurança e atualizações.

@@ -12,11 +12,13 @@ description: Docker で Hermes Router を起動し、最初の管理者を作成
 - Docker、またはお使いのプラットフォーム向けのリリースバイナリ。
 - ホスト上でポート `2017` が空いていること。
 - 上流プロバイダーのベース URL と API キー。任意の OpenAI 互換プロバイダーが使えます。例では内蔵の `agnes` ドライバーを使用します。
-- 環境変数は不要です。データベース、マスターキー、JWT キーは初回起動時に作成されます。
+- 環境変数は不要です。マスターキーと JWT キーは自動生成されます。データベースは最初の起動前に `migrate` で一度だけ作成してください。
 
 ## 1. ゲートウェイを起動する
 
 ```bash
+docker volume create hermes-router-data
+docker run --rm -v hermes-router-data:/data ghcr.io/lioisme/hermes-router:latest migrate
 docker run -d --name hermes-router \
   -p 2017:2017 -v hermes-router-data:/data \
   ghcr.io/lioisme/hermes-router:latest
@@ -78,8 +80,8 @@ curl http://127.0.0.1:2017/v1/chat/completions \
 | 現象 | 通常の意味 |
 |---|---|
 | `model_not_found` | その名前のプラットフォームモデルがありません。無効なモデルは `503 model_withdrawn`、ルートがないモデルは 503 コードを返します。 |
-| `no_available_upstream` | すべてのルートレッグまたは認証情報が冷却中、無効、容量不足。 |
-| `insufficient_balance` | 保留後に利用可能残高がない。 |
+| `no_available_upstream` | ルートレッグまたは認証情報がリクエストを処理できない：無効な認証情報、プロセス内クールダウン、容量枯渇。 |
+| `insufficient_balance` | 見積もりをカバーする利用可能残高がウォレットにない。 |
 | `invalid_api_key` | キーがないか不明です。無効化されたキーは `api_key_disabled` を返します。 |
 | 管理ページで 401 | API キーは `/v1/*` と使用量/カタログルートで受け付けられます。管理面には JWT セッションが必要です。 |
 
@@ -87,4 +89,4 @@ curl http://127.0.0.1:2017/v1/chat/completions \
 
 - [クライアントの接続](./clients.md) — Claude Code、Gemini SDK、Cursor など。
 - [設定](./configure.md) — ポート、データディレクトリ、シークレット、プロキシ。
-- [課金とウォレット](../concepts/billing.md) — 保留、決済、台帳の仕組み。
+- [課金とウォレット](../concepts/billing.md) — リクエスト最終決済とウォレット明細の仕組み。

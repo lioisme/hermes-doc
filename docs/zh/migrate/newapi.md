@@ -90,12 +90,8 @@ cache_price_usd_per_1m  = model_ratio × cache_ratio × 2
 
 - 为每个用户设置符合目标策略的临时密码（默认至少 8 位，含大写、小写和数字）。
 - 用 `POST /api/v1/admin/users/{id}/wallet/adjust` 充入 `balance_usd`。
-- 单笔 **1000 USD 或以上**返回 `202`，需要第二财务管理员。更大余额可以拆成多笔小于 1000 的调账、铸造兑换码，或在数据库层建第二个财务管理员。
-- 平台钱包初始为零，透支下限 10,000 USD。迁移总余额超过它时，先给平台注资：
-  ```bash
-  POST /api/v1/admin/platform-wallet/inject
-  {"amount_micros": 1000000000, "memo": "newapi migration float"}
-  ```
+- 单笔 **1000 USD 或以上**返回 `202`，需要第二财务管理员通过 `/api/v1/admin/mint-requests/{id}/approve` 批准。更大余额可以拆成多笔小于 1000 的调账，或在数据库层建第二个财务管理员。
+- 没有平台钱包或平台账户需要预注资：用户余额在充值时直接记为钱包流水，未覆盖用量成为显式应收。
 
 ## 执行迁移
 
@@ -302,4 +298,4 @@ curl -fsS "$BASE/v1beta/models/gpt-4o-mini:generateContent" -H "x-goog-api-key: 
 ## 下一步
 
 - [从 Sub2API 迁移](./sub2api.md) — 订阅账号而不是渠道。
-- [计费与钱包](../concepts/billing.md) — 预扣、结算与守恒。
+- [计费与钱包](../concepts/billing.md) — 请求末结算与钱包流水。

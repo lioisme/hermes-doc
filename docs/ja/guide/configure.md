@@ -19,13 +19,16 @@ Hermes Router は設定を次の順序で読みます。
 | `--config <path>` | 任意の設定ファイル。 |
 | `--bind <addr>` | リッスンアドレス。既定: `0.0.0.0`。 |
 | `--port <port>` | リッスンポート。既定: `2017`。 |
-| `--public-base-url <url>` | リンクとコールバックに使う公開オリジン。空ならリクエストのホストから導出。 |
+| `--public-base-url <url>` | リンクと OAuth コールバックに使う公開オリジン。空ならリクエストのホストから導出。 |
+| `--console-base-url <url>` | OAuth リダイレクトと決済戻り URL に使うコンソールオリジン。 |
 | `--trusted-proxy <cidr>` | 信頼するリバースプロキシの CIDR。繰り返し指定でき、追加されます。ループバックは常に信頼。 |
-| `migrate` | オフラインのスキーママイグレーションサブコマンド。 |
+| `migrate [--dry-run\|--status]` | オフラインのデータベース作成/移行（世代 38、チェーン 35→38）。サーバーは実行時に作成も移行もしません。 |
+| `restore` | 停止中にアップロード済みの保留復元を適用。 |
+| `retention` | 外部スケジューラー向けに 1 回限りの保持パージを実行。 |
 
 ```bash
-./hermes-router --db /data/hermes-router.db --bind 127.0.0.1 --port 2017
 ./hermes-router migrate --db /data/hermes-router.db
+./hermes-router --db /data/hermes-router.db --bind 127.0.0.1 --port 2017
 ```
 
 ## 環境変数
@@ -40,6 +43,9 @@ Hermes Router は設定を次の順序で読みます。
 | `HERMES_ROUTER_ENV` | `dev` | `production` は `Secure` Cookie を設定し、データ分岐ガードを有効にします。ログは別途設定します。 |
 | `HERMES_ROUTER_DEPLOYMENT_ROLE` | `standalone` | `standalone`、`staging`、`test-replica`。`/ready` が公開。 |
 | `HERMES_ROUTER_PUBLIC_BASE_URL` | 空 | 外部オリジン。不正な値は起動時に失敗します。 |
+| `HERMES_ROUTER_CONSOLE_BASE_URL` | 空 | OAuth リダイレクトと決済戻り URL のコンソールオリジン。 |
+| `HERMES_ROUTER_CORS_ALLOWED_ORIGINS` | 空 | カンマ区切りの許可オリジン。空ならクロスオリジンアクセス無効。 |
+| `HERMES_ROUTER_WEBUI_ENABLED` | `true` | `false` は REST API のみ提供し、ドキュメントルートに JSON 404 を返します。 |
 | `HERMES_ROUTER_TRUSTED_PROXIES` | 空 | カンマ区切りの CIDR。 |
 | `HERMES_ROUTER_CHANNEL_SECRET` | 自動 | 上流認証情報、決済、メールの暗号文用マスターキー。空なら `hermes-router.secret` を生成。 |
 | `JWT_SECRET` | 自動 | HS256 署名キー。空なら `hermes-router.jwt-secret` を生成。 |
@@ -48,8 +54,12 @@ Hermes Router は設定を次の順序で読みます。
 | `HERMES_ROUTER_DB_BUSY_TIMEOUT_MS` | `10000` | 単一ライターを待つ時間。 |
 | `HERMES_ROUTER_METRICS_TOKEN` | 空 | リモート `/metrics` 用の Bearer トークン。空ならループバック専用。 |
 | `HERMES_ROUTER_LOG_FORMAT` | text | 構造化ログには `json`。 |
-| `HERMES_ROUTER_LOG_DIR` | 空 | 日次ローテーションするログディレクトリ。空なら stdout のみ。 |
+| `HERMES_ROUTER_LOG_MODE` | ログディレクトリがあれば `both`、それ以外は `stdout` | `stdout`、`file`、`both`。 |
+| `HERMES_ROUTER_LOG_DIR` | 空 | 日次ローテーションするログディレクトリ。空ならファイル書き込み無効。 |
+| `HERMES_ROUTER_LOG_RETAIN_DAYS` | `14` | ローテートファイルの保持日数（1–90）。起動時に期限切れを削除。 |
 | `STATIC_DIR` | 空 | 埋め込みコピーの代わりにファイルシステムのディレクトリからコンソールを配信。 |
+| `HERMES_ROUTER_ARCHIVE_ENABLED` | `true` | ホット予算超過時に確定済み呼び出しログをコールドアーカイブ。 |
+| `HERMES_ROUTER_ARCHIVE_DIR` | `<db ディレクトリ>/archive` | コールドアーカイブディレクトリ。 |
 | `RUST_LOG` | `info` | トレーシングフィルター。 |
 | `MIMALLOC_PURGE_DELAY` | — | `0` はメモリを速やかに返却。予測可能な RSS に有用。 |
 
@@ -73,11 +83,18 @@ PORT=2018 ./hermes-router --port 2019
 | `hermes-router.db-wal`, `-shm` | WAL と共有メモリのファイル。 |
 | `hermes-router.secret` | 認証情報、決済、メールの暗号文用マスターキー。 |
 | `hermes-router.jwt-secret` | JWT 署名キー。 |
-| `hermes-router.installed` | インストールマーカー。初回起動の初期化を冪等にします。 |
 | `{db}.lock` | 単一インスタンス用のファイルリース。 |
 | `{db}.pending-restore` | 再起動を待つアップロード済みデータベース。 |
 
-このディレクトリをキャッシュとして扱わないでください。削除すると、インストール、ユーザー、台帳、認証情報を復号する能力が失われます。
+このディレクトリをキャッシュとして扱わないでください。削除すると、ユーザー、呼び出し履歴、ウォレット明細、認証情報を復号する能力が失われます。
+
+## プロバイダー egress プロキシ
+
+プロバイダーインスタンスは `config.proxy_url` で egress プロキシを持てます。`config` には保存されず、`provider_instances.proxy_url_cipher` に封入され（AAD は行 id に束縛）、`proxy_url_hint`（`scheme://host:port`）と `has_proxy_url` のみ返されます。`GET /api/v1/admin/provider-instances/{id}/proxy-url/reveal` は平文を返し監査イベントを記録します。ドライバーは `egress_proxy_allowed` を宣言する必要があります。
+
+- `http://`、`https://`、`socks5://`、`socks5h://` はドライバー HTTP スタックへ渡されます。
+- `vless://` リンク（REALITY と Vision 対応、`X25519MLKEM768` ハイブリッド鍵共有）はプロセス内ループバック SOCKS5 ブリッジが終端し、初回使用時に遅延起動します。
+- 不正または未対応の値は `proxy_misconfigured` または `proxy_unsupported` で fail-closed し、ゲートウェイが黙って直接接続することはありません。
 
 ## ヘルスと可観測性
 

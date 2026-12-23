@@ -19,13 +19,16 @@ O ficheiro de configuração é JSON com `jwt_secret` e `channel_secret` opciona
 | `--config <path>` | Ficheiro de configuração opcional. |
 | `--bind <addr>` | Endereço de escuta. Predefinição: `0.0.0.0`. |
 | `--port <port>` | Porta de escuta. Predefinição: `2017`. |
-| `--public-base-url <url>` | Origem pública usada em ligações e callbacks. Vazio significa derivar do anfitrião do pedido. |
+| `--public-base-url <url>` | Origem pública usada em ligações e callbacks OAuth. Vazio significa derivar do anfitrião do pedido. |
+| `--console-base-url <url>` | Origem da consola para redirecionamentos OAuth e URLs de retorno de pagamento. |
 | `--trusted-proxy <cidr>` | CIDR do proxy inverso de confiança. Repetível; cada flag acrescenta. O loopback é sempre de confiança. |
-| `migrate` | Subcomando de migração de esquema offline. |
+| `migrate [--dry-run\|--status]` | Criação/migração offline da base de dados (geração 38; cadeia 35→38). O servidor nunca cria nem migra a base de dados em tempo de execução. |
+| `restore` | Aplicar um restauro pendente carregado com o servidor parado. |
+| `retention` | Executar uma passagem explícita de retenção para um agendador externo. |
 
 ```bash
-./hermes-router --db /data/hermes-router.db --bind 127.0.0.1 --port 2017
 ./hermes-router migrate --db /data/hermes-router.db
+./hermes-router --db /data/hermes-router.db --bind 127.0.0.1 --port 2017
 ```
 
 ## Variáveis de ambiente
@@ -40,6 +43,9 @@ Estas são as chaves importantes para uma implementação normal. A lista comple
 | `HERMES_ROUTER_ENV` | `dev` | `production` define cookies `Secure` e ativa a guarda de bifurcação de dados; os registos configuram-se à parte. |
 | `HERMES_ROUTER_DEPLOYMENT_ROLE` | `standalone` | `standalone`, `staging` ou `test-replica`; `/ready` expõe o valor. |
 | `HERMES_ROUTER_PUBLIC_BASE_URL` | vazio | Origem externa; valores inválidos falham no arranque. |
+| `HERMES_ROUTER_CONSOLE_BASE_URL` | vazio | Origem da consola para redirecionamentos OAuth e retornos de pagamento. |
+| `HERMES_ROUTER_CORS_ALLOWED_ORIGINS` | vazio | Origens permitidas separadas por vírgulas; vazio desativa acesso cross-origin. |
+| `HERMES_ROUTER_WEBUI_ENABLED` | `true` | `false` serve apenas a REST API e responde JSON 404 nas rotas de documento. |
 | `HERMES_ROUTER_TRUSTED_PROXIES` | vazio | CIDRs separados por vírgulas. |
 | `HERMES_ROUTER_CHANNEL_SECRET` | automático | Chave mestra para credenciais upstream e texto cifrado de pagamentos e correio. Vazio: gera `hermes-router.secret`. |
 | `JWT_SECRET` | automático | Chave de assinatura HS256. Vazio: gera `hermes-router.jwt-secret`. |
@@ -48,8 +54,12 @@ Estas são as chaves importantes para uma implementação normal. A lista comple
 | `HERMES_ROUTER_DB_BUSY_TIMEOUT_MS` | `10000` | Espera pelo escritor único. |
 | `HERMES_ROUTER_METRICS_TOKEN` | vazio | Token Bearer para `/metrics` remoto; vazio significa apenas loopback. |
 | `HERMES_ROUTER_LOG_FORMAT` | text | `json` para registos estruturados. |
-| `HERMES_ROUTER_LOG_DIR` | vazio | Diretório de registos com rotação diária; vazio significa apenas stdout. |
+| `HERMES_ROUTER_LOG_MODE` | `both` com diretório de registos, senão `stdout` | `stdout`, `file` ou `both`. |
+| `HERMES_ROUTER_LOG_DIR` | vazio | Diretório de registos com rotação diária; vazio desativa o escritor de ficheiros. |
+| `HERMES_ROUTER_LOG_RETAIN_DAYS` | `14` | Retenção de ficheiros rodados (1–90); ficheiros expirados são removidos no arranque. |
 | `STATIC_DIR` | vazio | Servir a consola a partir de um diretório do sistema de ficheiros em vez da cópia incorporada. |
+| `HERMES_ROUTER_ARCHIVE_ENABLED` | `true` | Arquivar em frio registos de chamadas liquidadas quando os orçamentos a quente são excedidos. |
+| `HERMES_ROUTER_ARCHIVE_DIR` | `<dir da db>/archive` | Diretório de arquivo frio. |
 | `RUST_LOG` | `info` | Filtro de tracing. |
 | `MIMALLOC_PURGE_DELAY` | — | `0` devolve memória prontamente; útil para um RSS previsível. |
 
@@ -73,11 +83,18 @@ PORT=2018 ./hermes-router --port 2019
 | `hermes-router.db-wal`, `-shm` | Ficheiros WAL e de memória partilhada. |
 | `hermes-router.secret` | Chave mestra para o texto cifrado de credenciais, pagamentos e correio. |
 | `hermes-router.jwt-secret` | Chave de assinatura JWT. |
-| `hermes-router.installed` | Marcador de instalação; torna a inicialização idempotente. |
 | `{db}.lock` | Lease de ficheiro de instância única. |
 | `{db}.pending-restore` | Base de dados carregada à espera de um reinício. |
 
-Não trate este diretório como uma cache. Eliminá-lo remove a instalação, os utilizadores, o livro-razão e a capacidade de desencriptar credenciais.
+Não trate este diretório como uma cache. Eliminá-lo remove os utilizadores, as chamadas, os extratos da carteira e a capacidade de desencriptar credenciais.
+
+## Proxy de saída do provedor
+
+Uma instância de provedor pode ter um proxy de saída em `config.proxy_url`. Nunca é guardado em `config`: é selado em `provider_instances.proxy_url_cipher` (AAD ligado ao id da linha) e exposto apenas como `proxy_url_hint` (`scheme://host:port`) mais `has_proxy_url`. `GET /api/v1/admin/provider-instances/{id}/proxy-url/reveal` devolve o texto simples e regista um evento de auditoria. O driver tem de declarar `egress_proxy_allowed`.
+
+- `http://`, `https://`, `socks5://`, `socks5h://` são passados à pilha HTTP do driver.
+- Links `vless://` (REALITY e Vision suportados; partilha de chave híbrida `X25519MLKEM768`) são terminados por uma ponte SOCKS5 loopback em processo que arranca preguiçosamente na primeira utilização.
+- Valores inválidos ou não suportados falham fechados com `proxy_misconfigured` ou `proxy_unsupported`; o gateway nunca liga diretamente em silêncio.
 
 ## Saúde e observabilidade
 

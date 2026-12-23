@@ -14,31 +14,31 @@ const locales = {
   en: {
     headline: 'One endpoint.<br>Every provider.',
     sub: 'Self-hosted, OpenAI-compatible AI gateway in a single Rust binary.',
-    stats: ['19 drivers', '4 protocols', '6 strategies', '1 binary'],
+    stats: ['12 drivers', '4 protocols', '2 + 3 policies', '1 binary'],
     eyebrow: 'Self-hosted AI gateway',
   },
   zh: {
     headline: '一个端点。<br>接通所有提供商。',
     sub: '自托管、OpenAI 兼容的 AI 网关，单个 Rust 二进制。',
-    stats: ['19 驱动', '4 协议', '6 策略', '1 二进制'],
+    stats: ['12 驱动', '4 协议', '2 + 3 策略', '1 二进制'],
     eyebrow: '自托管 AI 网关',
   },
   ja: {
     headline: 'ひとつのエンドポイント。<br>すべてのプロバイダーへ。',
     sub: 'セルフホスト型・OpenAI 互換 AI ゲートウェイ。単一の Rust バイナリ。',
-    stats: ['19 ドライバー', '4 プロトコル', '6 戦略', '1 バイナリ'],
+    stats: ['12 ドライバー', '4 プロトコル', '2 + 3 ポリシー', '1 バイナリ'],
     eyebrow: 'セルフホスト AI ゲートウェイ',
   },
   ko: {
     headline: '하나의 엔드포인트.<br>모든 공급자.',
     sub: '셀프 호스팅 OpenAI 호환 AI 게이트웨이. 단일 Rust 바이너리.',
-    stats: ['19 드라이버', '4 프로토콜', '6 전략', '1 바이너리'],
+    stats: ['12 드라이버', '4 프로토콜', '2 + 3 정책', '1 바이너리'],
     eyebrow: '셀프 호스팅 AI 게이트웨이',
   },
   pt: {
     headline: 'Um endpoint.<br>Todos os provedores.',
     sub: 'Gateway de IA auto-alojado e compatível com OpenAI num único binário Rust.',
-    stats: ['19 drivers', '4 protocolos', '6 estratégias', '1 binário'],
+    stats: ['12 drivers', '4 protocolos', '2 + 3 políticas', '1 binário'],
     eyebrow: 'Gateway de IA auto-alojado',
   },
 }

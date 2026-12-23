@@ -12,11 +12,13 @@ This walkthrough starts from an empty data directory and ends with a billed `cha
 - Docker, or a release binary for your platform.
 - Port `2017` free on the host.
 - An upstream provider base URL and API key. Any OpenAI-compatible provider works; the built-in `agnes` driver is used in the examples.
-- No environment variables are required. The database, master key and JWT key are created on first start.
+- No environment variables are required. The master key and JWT key are created on first start; the database must be created once with `migrate`.
 
 ## 1. Run the gateway
 
 ```bash
+docker volume create hermes-router-data
+docker run --rm -v hermes-router-data:/data ghcr.io/lioisme/hermes-router:latest migrate
 docker run -d --name hermes-router \
   -p 2017:2017 -v hermes-router-data:/data \
   ghcr.io/lioisme/hermes-router:latest
@@ -48,7 +50,7 @@ In the console, work from the top of the chain down:
 2. **Upstream model** — the model ID that is sent to that provider (for example `agnes-2.0-flash`). The console can pull the provider's `/models` list instead of typing it.
 3. **Platform model** — the model name your callers will use (for example `my-model`), with input, output and cache prices in USD per 1M tokens.
 4. **Routing rule** — connect the platform model to one or more upstream models, with weight and priority.
-5. **Wallet** — credit the account from **Platform account** or create a redeem code for the user.
+5. **Wallet** — credit the account with an admin wallet adjustment or issue a gift code for the user.
 6. **API key** — open **API Keys**, create a key and copy it. The full value is returned at creation and its owner can reveal it later.
 
 For a first run, all of this can live in one provider, one upstream model, one platform model and one route.
@@ -78,8 +80,8 @@ The wallet balance should decrease by the charged amount. If the balance was zer
 | Symptom | Usually means |
 |---|---|
 | `model_not_found` | No platform model has that name. Inactive models return `503 model_withdrawn`; unrouted models return a 503 code. |
-| `no_available_upstream` | Every route leg or credential is cooling, disabled or out of capacity. |
-| `insufficient_balance` | The wallet has no available balance after holds. |
+| `no_available_upstream` | No route leg or credential can serve the request: disabled credentials, process-local cooldown or capacity exhausted. |
+| `insufficient_balance` | The wallet has no available balance to cover the request estimate. |
 | `invalid_api_key` | The key is missing or unknown. A disabled key returns `api_key_disabled`. |
 | 401 on a management page | API keys work on `/v1/*` and usage/catalog routes; management needs a JWT session. |
 
@@ -87,4 +89,4 @@ The wallet balance should decrease by the charged amount. If the balance was zer
 
 - [Connect a client](./clients.md) — Claude Code, Gemini SDK, Cursor and more.
 - [Configuration](./configure.md) — ports, data directory, secrets and proxies.
-- [Billing](../concepts/billing.md) — how holds, settlement and the ledger work.
+- [Billing](../concepts/billing.md) — how request-final settlement and wallet statements work.
