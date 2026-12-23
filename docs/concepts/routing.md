@@ -1,6 +1,6 @@
 ---
 title: Routing & failover
-description: Platform models, upstream models, route legs, two routing policies, three credential policies, persistent credential health and the current limits.
+description: Platform models, upstream models, route legs, two routing policies, three credential policies, request-scoped state and the current limits.
 ---
 
 # Routing & failover
@@ -15,19 +15,19 @@ platform model (what callers ask for)
        └─ upstream model (the wire ID sent upstream)
             └─ provider (driver, base URL, config, credential policy)
                  ├─ endpoint (base URL + protocol scope)
-                 └─ credential (upstream API key; priority, weight, position)
+                 └─ credential (upstream key or account material; priority, weight, position)
 ```
 
 | Term | Meaning |
 |---|---|
-| **Provider** | A configured upstream connection: driver, base URL and credentials. |
+| **Provider** | A configured upstream connection: driver, base URL, credential policy and credentials. |
 | **Upstream model** | The model ID sent to the provider, for example `agnes-2.0-flash`. |
-| **Platform model** | The model name your callers use, with prices and routes. |
+| **Platform model** | The model name your callers use, with prices, a routing policy and routes. |
 | **Route leg** | A link from a platform model to an upstream model, with a position, a priority and a weight. |
 | **Endpoint** | A provider-side base URL scoped to one or more protocols. |
-| **Credential** | A provider credential. It carries a priority, a weight and a position for its provider's credential policy, and its health is persisted. |
+| **Credential** | A provider credential carrying priority, weight and position for its provider's credential policy; durable availability is an explicit enabled switch. |
 
-A platform model can have many legs. A leg can point to the same upstream model through different providers. The candidate order is built from active legs, then active upstream models, providers and endpoints.
+A platform model can have many legs. A leg can point to the same upstream model through different providers. The candidate order is built from active legs, then active upstream models, providers and endpoints. Before the policy order is applied, candidates known to be busy from process-local capacity state are moved behind known-available ones; if every leg is busy, ordering falls back to the policy order.
 
 ## Two routing policies
 
@@ -48,57 +48,31 @@ Inside the provider of a chosen leg, the credential policy decides which credent
 
 | Policy | First credential |
 |---|---|
-| `rotate` (default) | Starts each request at a cursor that advances once per request, so load spreads evenly across credentials. |
+| `rotate` (default) | Starts each request one step further around the rank, so load spreads evenly across credentials. |
 | `ordered` | Always the highest-ranked credential. Deterministic primary/backup behaviour. |
 | `weighted` | Smooth weighted round-robin by weight inside the top priority layer. Lower-priority credentials are only used when every higher-priority credential refused. |
 
-Four policy names from earlier versions (`credential_major`, `round_robin_endpoint_major`, `weighted_random`, `fill_first`) are retired and all run as `rotate`.
+`rotate` and `weighted` advance their cursor only when a credential is actually attempted; skipped candidates do not consume their turn. Four policy names from earlier versions (`credential_major`, `round_robin_endpoint_major`, `weighted_random`, `fill_first`) are retired and all run as `rotate`. A provider with no credential rows is an anonymous channel: each endpoint is tried once.
 
-## Credential health
+## Failure handling and local state
 
-| State | Selected? | Persisted? | Written when |
-|---|---|---|---|
-| `active` | yes | yes | Any successful call also refreshes health. |
-| `cooling` | no, until `cooldown_until` | yes | `429` (at least 30 s) or `5xx` (60 s). |
-| `disabled` | no | yes | Upstream rejects auth, balance or permission (`401/403/402`). |
-| `retired` | no | yes | No code path writes it today; if present, it is honored as a blocking state. |
+- **Durable availability is one switch.** Credentials and providers have an enabled/disabled state. Disabled credentials are skipped; a provider whose credential rows exist but are all disabled fails closed with `credential_unavailable` and is never treated as anonymous.
+- **No persisted health table.** A failing attempt is classified in the current request and advances to the next candidate when responsibility allows. Classified failures feed bounded process-local cooldown state, which is cleared on restart and resettable by an administrator.
+- **Responsibility decides rematch.** User responsibility (context length, max tokens, content policy, unsupported parameter/feature, unsupported reasoning effort, 413/415) and gateway responsibility (driver build/unsupported, admission/configuration) terminate without rematch. Upstream responsibility (401/402/403/408/429, 5xx, transport, parse, envelope, capacity/model-unavailable) may rematch.
+- **Capacity is transient.** Capacity failures write a short TTL busy marker (`capacity_busy_ttl_secs`, default 30 s, `0` disables it) and feed the channel error-rate window; they never open a channel-wide circuit or retire a route association. Requests wait in `queued` only while actually waiting for capacity.
+- **Account blocks are explicit rows.** A quota-exhaustion `429` can block an account window `(channel_id, account_key)` with an optional deadline; blocked accounts are fail-closed. Administrators can reset an account window.
+- **Budgets and deadlines.** Retry, attempt and total-time budgets are bounded (`upstream_attempt_cap`, `rematch_max_attempts`, `retry_same_leg_max`, `retry_total_time_budget_ms`). Switching to another leg does not sleep, and streaming requests do not fail over after the first byte.
+- **Errors surface honestly.** Quota and capacity exhaustion answer HTTP `429` with `Retry-After` (the upstream value or the 60 s / 5 s defaults); upstream failure answers `502`; database busy/unavailable answers `503`. Candidate exhaustion returns the last classified error; the gateway never sleeps through a cooldown.
 
-A missing health row means selectable (equivalent to `active`). `disabled` has no manual restore button in the current console; recovery is by replacing the credential or removing the health row. `retired` is permanently excluded, but no admin action currently sets it.
+## Decision log
 
-In-process circuit breaking is a second layer. Demotion writes one of three covering keys: `(channel, *, *)`, `(channel, endpoint, *)` or `(channel, *, credential)` — never a combined triple. Each key has `Closed / Open / HalfOpen`, exponential cooldown capped by `resilience_backoff_cap_secs` (default 3600 s, maximum 86400 s), and one half-open probe.
-
-## Failure handling
-
-- Switching to another leg does not sleep.
-- Same-leg retry is off by default (`retry_same_leg_max = 0`) and applies only to transport and parse failures.
-- A classification determines the demotion level: credential, endpoint, channel, or no demotion.
-- Streaming requests do not fail over after the first byte.
-- Candidate exhaustion returns the last error; the upstream `Retry-After` sizes cooldown and account windows but is not echoed as a response header, and the gateway does not sleep through the cooldown.
-- Client disconnects and exhausted candidates are terminal.
-- The account window (`channel_id`, `account_key`) can permanently block an account after a quota-exhaustion 429. It is fail-closed: if every account is blocked, the attempt sequence is empty and the route layer moves on.
-- A channel-level error-rate window (60 s, at least 20 samples, ≥65% failures) makes that channel step aside for the round.
-
-## Settings
-
-| Key | Default | Range |
-|---|---|---|
-| `leg_cooldown_secs` | 60 | 0–3600; 0 disables circuit breaking |
-| `upstream_attempt_cap` | 6 | 1–32 |
-| `rematch_max_attempts` | 8 | 1–64 |
-| `retry_same_leg_max` | 0 | 0–5 |
-| `retry_total_time_budget_ms` | 0 | 0–600000 |
-| `resilience_failure_threshold` | 1 | 1–10 |
-| `resilience_backoff_multiplier_permille` | 2000 | 1000–10000 |
-| `resilience_backoff_cap_secs` | 3600 | 60–86400 |
-| `resilience_error_rate_window_secs` | 60 | 0–3600; 0 disables |
-| `resilience_error_rate_min_samples` | 20 | 1–1000 |
-| `resilience_error_rate_threshold_permille` | 650 | 1–1000 |
-| `resilience_half_open_probes` | 1 | 1–10; currently unused — the breaker admits exactly one probe |
-| `rematch_on_empty` | true | Retry a 200 response with empty content |
+Every routing decision is recorded in `routing_decisions` with the request id, candidate list, selected route, failure classes and timings. Administrators can inspect it at `/api/v1/admin/routing-decisions` and replay a specific request. This is the primary tool for answering "why did this request go there?".
 
 ## Known gaps
 
 - No horizontal scaling: routing state and SQLite are process-local / single-writer.
+- No cross-process or persistent concurrency reservation.
+- No user/route "group" entity; username reservation is separate.
 
 These gaps are listed so you can plan around them. They are not promised behavior.
 

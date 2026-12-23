@@ -11,18 +11,18 @@ The gateway sits between callers and upstream keys. It therefore holds two diffe
 
 | Mechanism | Where it works | Details |
 |---|---|---|
-| JWT access token | Console, account APIs and gateway inference | Short-lived (15 minutes by default), signed HS256. |
-| Refresh token | `/api/v1/auth/refresh` | 7 days by default. Sessions can be revoked by bumping `token_version`. |
+| JWT access token | Console, account APIs and gateway inference | Short-lived (15 minutes by default), signed HS256. Carries a `sid` claiming a `user_sessions` row. |
+| Refresh token | `/api/v1/auth/refresh` | 7 days by default. Refresh rotates the stored `jti`; sessions can be revoked individually, by logout or by `revoke-all`. |
 | API key | `/v1/*` plus usage/catalog routes (GatewayAuth) | Per-user; the owner can reveal the full value later. Prefix defaults to `sk`. |
 | `x-api-key` | All gateway ingress | Anthropic SDK style; same auth chain. |
 | `x-goog-api-key` | All gateway ingress | Gemini SDK style; same auth chain. |
 
 API keys cannot manage keys, wallets or admin resources. Management calls require a JWT.
 
-A JWT is validated against the user record, the active flag and `token_version`. Changing a password, disabling a user or revoking sessions invalidates existing access tokens at the next request.
+A JWT is validated against the user record, the active flag, `token_version` and the `user_sessions` row named by `sid`. A revoked or expired session row rejects the token immediately. Changing a password, disabling a user or revoking sessions invalidates existing access tokens at the next request.
 
-::: warning Stateless refresh
-Refresh tokens are self-contained and valid until expiry. The server keeps no per-session store and does not consume a `jti` on every refresh. Force logout by bumping `token_version` (password change, disabling the user, revoke-all). If a refresh token leaks, revoke that session generation; rotating to a new token alone does not invalidate the leaked one.
+::: info Sessions are rows
+Every login creates a `user_sessions` row (at most 100 per user; the oldest are dropped). Access and refresh tokens carry `sid`; refresh rotates the stored `jti`. `POST /api/v1/auth/logout` revokes the current session, while `revoke-all` bumps `token_version` and revokes every row. Tokens issued before the session upgrade are rejected, so users sign in once after upgrading.
 :::
 
 ## Per-user API keys
@@ -35,7 +35,7 @@ Refresh tokens are self-contained and valid until expiry. The server keeps no pe
 
 ## Upstream credentials
 
-- API keys and OAuth material are encrypted with AES-256-GCM before storage.
+- API keys, OAuth material and provider egress proxies are encrypted with AES-256-GCM before storage. The egress proxy is sealed into `provider_instances.proxy_url_cipher` with the row id in its AAD and returned only as a masked `proxy_url_hint`; revealing the plaintext is a dedicated audited admin endpoint. Invalid or unsupported proxies (including `vless://` forms) fail closed with `proxy_misconfigured` or `proxy_unsupported` and never fall back to a direct connection.
 - Ciphertext is bound to a domain-specific AAD, so a credential ciphertext cannot be replayed in another domain.
 - The master key comes from `HERMES_ROUTER_CHANNEL_SECRET`, or is generated as `hermes-router.secret` in the data directory.
 - Decryption happens in the invoker, the admin reveal path, the user’s own credential reveal/probe paths, credential validation/balance handlers and upstream OAuth flows.
@@ -58,9 +58,9 @@ User-owned rows are read and written with an owner predicate in the SQL. Cross-o
 ## Payment and webhook safety
 
 - Payment callbacks are unauthenticated by design but signature-verified and restricted to configured source CIDRs.
-- Signature verification happens before any order, wallet or ledger write; rejected callbacks are still recorded in the attempt ledger.
+- Signature verification happens before any order or wallet write; rejected callbacks are still recorded in `payment_notify_attempts`.
 - The notified amount is compared with the frozen order amount; it is not accepted as a new price.
-- Replays are idempotent and recorded in a callback-attempt ledger with a closed set of outcomes.
+- Replays are idempotent and recorded in a callback-attempt log with a closed set of outcomes.
 - Mail senders, payment channels and OAuth client secrets are encrypted like upstream credentials.
 
 ## Transport and exposure

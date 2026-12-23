@@ -81,16 +81,18 @@ Códigos estáveis comuns:
 | 400 | `unsupported_parameter` | O upstream selecionado não consegue transportar um parâmetro pedido. |
 | 401 | `invalid_api_key` | Chave em falta ou desconhecida. |
 | 401 | `api_key_disabled` | A chave existe mas está desativada. |
-| 402 | `insufficient_balance` | A carteira não tem saldo disponível depois das reservas. |
+| 402 | `insufficient_balance` | O saldo da carteira está abaixo do valor necessário para o pedido. |
 | 404 | `model_not_found` | Não existe um modelo de plataforma com esse nome. Um modelo inativo devolve `503 model_withdrawn`; um modelo sem rota devolve um código 503. |
 | 404 | `protocol_disabled` | O protocolo de entrada está desativado. |
 | 422 | `modality_unsupported` | O dialeto de destino não consegue representar a modalidade pedida. |
 | 429 | `rate_limit_exceeded` | Um limite de proteção foi atingido. |
-| 502 | `upstream_transport` | A ligação ou resposta upstream falhou. |
+| 429 | `provider_capacity_exhausted` / `provider_credential_cooling` | Capacidade esgotada ou credencial em cooldown; inclui `Retry-After`. |
+| 502 | `upstream_transport` | A ligação, resposta upstream ou construção do pedido pelo driver falhou. |
 | 503 | `no_available_upstream` | Nenhuma rota ou credencial consegue servir o pedido. |
-| 503 | `credential_unavailable` | Todas as credenciais do canal estão inativas ou expiradas. O arrefecimento surge como `no_available_upstream`. |
+| 503 | `credential_unavailable` | O provedor não tem credenciais utilizáveis (por exemplo, todas as linhas desativadas). |
 | 503 | `upstream_quota_exhausted` | O upstream rejeitou a conta por motivos de quota. |
 | 503 | `model_withdrawn` | O modelo de plataforma não está ativo. |
+| 503 | `db_busy` / `db_unavailable` | Contenção de escrita ou indisponibilidade da base de dados. |
 
 Os códigos de estado e corpos de erro upstream não são transmitidos literalmente. O cliente vê um envelope construído pelo gateway no dialeto de entrada.
 
@@ -108,8 +110,8 @@ Os códigos de estado e corpos de erro upstream não são transmitidos literalme
 | `POST /api/v1/admin/virtual-models/{id}/routes` | Ligar um modelo de plataforma a um modelo upstream. |
 | `POST /api/v1/admin/users` | Criar um utilizador. |
 | `POST /api/v1/admin/users/{id}/wallet/adjust` | Ajustar uma carteira em USD; ≥1000 requer um segundo administrador financeiro. |
-| `POST /api/v1/admin/platform-wallet/inject` | Adicionar fundos de suporte à plataforma (micros). |
-| `POST /api/v1/admin/redeem-codes` | Emitir códigos de resgate contra escrow. |
+| `POST /api/v1/admin/mint-requests/{id}/approve` | Segundo administrador financeiro aprova um ajuste de carteira elevado. |
+| `POST /api/v1/admin/marketing/codes` | Criar um lote de códigos de presente. |
 | `POST /api/v1/keys` | Criar uma chave API do utilizador (apenas o próprio JWT do utilizador). O prefixo é `sk` por omissão (`api_key_prefix`). |
 | `POST /api/v1/admin/backup` | Descarregar um snapshot SQLite consistente. |
 | `GET /health`, `GET /ready`, `GET /metrics` | Superfície de operações. |
@@ -120,5 +122,5 @@ O repositório também inclui [`docs/API.md`](https://github.com/lioisme/hermes-
 
 ## Seguinte
 
-- [Drivers integrados](./drivers.md) — os 12 crates de drivers próprios.
+- [Drivers incluídos](./drivers.md) — os 5 crates próprios e os 17 drivers públicos de fornecedores.
 - [Migrar a partir do NewAPI](../migrate/newapi.md) — estes endpoints numa sequência real.

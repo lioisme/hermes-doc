@@ -28,10 +28,10 @@ curl -fsS http://127.0.0.1:2017/metrics
 
 - 每个响应都带 `x-request-id`；用它关联用量行与管理记录。普通请求日志不保证包含它。
 - `HERMES_ROUTER_LOG_FORMAT=json` 输出 JSON 行。
-- `HERMES_ROUTER_LOG_DIR` 改为写按日滚动文件，不再写 stdout；超过 14 天的文件会被清理。
+- `HERMES_ROUTER_LOG_MODE` 选择 `stdout`、`file` 或 `both`（设置 `HERMES_ROUTER_LOG_DIR` 时默认 `both`）。`HERMES_ROUTER_LOG_RETAIN_DAYS`（默认 14，范围 1–90）在启动时清理过期文件。
 - `RUST_LOG=info` 是默认过滤器。只在有边界的排查中提高级别；debug 日志可能包含请求元数据。
 
-日志不是计费记录，账本才是。
+日志不是计费记录，调用事实与钱包流水才是。
 
 ## 备份
 
@@ -75,11 +75,9 @@ cp -a /data /data.bak-$(date +%F)
 ./hermes-router migrate --db /data/hermes-router.db
 ```
 
-- 数据库不存在时，从基线初始化。
-- 数据库存在时，与基线逐对象对账。
-- 缺失、变更、多余对象会打印并以非零退出。旧代次会先做修复；对账失败后不再改动。
-- 对账通过后写入新的 `user_version` 并封印安装标记。
-- 代次前进时还会重建 rollup。
+- 数据库不存在时，按基线创建（代次 38）。
+- 既有 35–37 代次在一个事务里沿 35→36→37→38 升级；其他代次被拒绝并 fail-closed。
+- `--dry-run` 执行升级链后回滚；`--status` 只读报告当前代次，不写入。
 
 运行期没有自动迁移。用旧代次的二进制启动会 fail-closed。
 
@@ -97,7 +95,7 @@ cp -a /data /data.bak-$(date +%F)
 | `/ready` 状态 | 数据库可达性与主密钥健康。 |
 | `provider_instances_active_total` | 为零表示没有配置上游，或所有提供商都停了。 |
 | 按失败类别的推理错误率 | 区分客户端错误与凭证、容量、上游故障。 |
-| 凭证健康 | 冷却/停用的凭证会先减少容量，再被用户感知。 |
+| 失败分类与冷却 | 停用凭证与进程内冷却会先减少容量；关注 `no_available_upstream` 与 429/502/503 比率。 |
 | 钱包完整性/对账 | 漂移是资金事故，不是仪表盘提示。 |
 | 磁盘占用 | SQLite 增长与备份；数据卷不是缓存。 |
 | RSS 与 CPU | 与自己的基线比；公开预算是门禁，不是承诺。 |

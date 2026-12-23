@@ -39,7 +39,7 @@ The gateway software itself has no telemetry and no hosted control plane. It con
 
 ## Content accuracy
 
-The documentation describes version `0.0.3` as of 2026-12-21. Public capabilities change; when a page and the code disagree, the repository code is authoritative; `docs/API.md` is a companion. The site deliberately lists known limitations rather than smoothing them over.
+The documentation describes version `0.0.4` as of 2026-12-24. Public capabilities change; when a page and the code disagree, the repository code is authoritative; `docs/API.md` is a companion. The site deliberately lists known limitations rather than smoothing them over.
 
 ## Security
 

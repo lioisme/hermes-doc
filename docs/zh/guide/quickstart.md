@@ -12,11 +12,13 @@ description: 用 Docker 启动 Hermes Router，注册首个管理员，添加提
 - Docker，或对应平台的 release 二进制。
 - 主机上的 `2017` 端口空闲。
 - 一个上游提供商的 Base URL 与 API 密钥。任何 OpenAI 兼容上游都可以；示例使用内置 `agnes` 驱动。
-- 不需要环境变量。数据库、主密钥与 JWT 密钥会在首次启动时创建。
+- 不需要环境变量。主密钥与 JWT 密钥会自动生成；数据库需在首次启动前用 `migrate` 创建一次。
 
 ## 1. 运行网关
 
 ```bash
+docker volume create hermes-router-data
+docker run --rm -v hermes-router-data:/data ghcr.io/lioisme/hermes-router:latest migrate
 docker run -d --name hermes-router \
   -p 2017:2017 -v hermes-router-data:/data \
   ghcr.io/lioisme/hermes-router:latest
@@ -48,7 +50,7 @@ curl -fsS http://127.0.0.1:2017/ready
 2. **上游模型** — 发往该提供商的模型 ID（例如 `agnes-2.0-flash`）。控制台可以直接拉取上游 `/models` 列表，不必手打。
 3. **平台模型** — 调用方看到的模型名（例如 `my-model`），并填写输入、输出、缓存三个价格（USD / 1M tokens）。
 4. **分流规则** — 把平台模型接到一个或多个上游模型，设置权重与优先级。
-5. **钱包** — 从**平台账户**给用户充值，或生成兑换码让用户核销。
+5. **钱包** — 用管理员钱包调整给账户充值，或发放兑换码。
 6. **API 密钥** — 打开 **API 密钥**，创建密钥并复制。完整值在创建时返回，本人可稍后回看。
 
 第一次跑通只需要一个提供商、一个上游模型、一个平台模型和一条分流规则。
@@ -78,8 +80,8 @@ curl http://127.0.0.1:2017/v1/chat/completions \
 | 现象 | 通常意味着 |
 |---|---|
 | `model_not_found` | 没有该名称的平台模型。未启用的模型返回 `503 model_withdrawn`；没有分流腿的模型返回 503 错误码。 |
-| `no_available_upstream` | 所有分流腿或凭证都在冷却、停用或容量耗尽。 |
-| `insufficient_balance` | 扣掉预扣后没有可用余额。 |
+| `no_available_upstream` | 没有分流腿或凭证能服务请求：凭证停用、进程内冷却或容量耗尽。 |
+| `insufficient_balance` | 钱包余额不足以覆盖请求预估。 |
 | `invalid_api_key` | 密钥缺失或未知。被停用的密钥返回 `api_key_disabled`。 |
 | 管理页返回 401 | API 密钥可用于 `/v1/*` 与用量/目录路由；管理面需要 JWT 会话。 |
 
@@ -87,4 +89,4 @@ curl http://127.0.0.1:2017/v1/chat/completions \
 
 - [接入客户端](./clients.md) — Claude Code、Gemini SDK、Cursor 等。
 - [配置](./configure.md) — 端口、数据目录、密钥与代理。
-- [计费与钱包](../concepts/billing.md) — 预扣、结算与账本。
+- [计费与钱包](../concepts/billing.md) — 请求末结算与钱包流水。

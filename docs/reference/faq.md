@@ -1,13 +1,13 @@
 ---
 title: FAQ
-description: 0.0.3 status, production readiness, scaling, backups, key migration, multiple administrators, subscriptions and where to report security issues.
+description: 0.0.4 status, production readiness, scaling, backups, key migration, multiple administrators, subscriptions and where to report security issues.
 ---
 
 # FAQ
 
 ## Is Hermes Router production-ready?
 
-It is the **0.0.3 initial public release**, not a 1.0. The core request path, wallet ledger and console are implemented and tested, but the project does not claim completeness. Read [Status, honestly](./../guide/what-is-hermes-router.md#status-honestly) and the known gaps in [Routing](./../concepts/routing.md#known-gaps) before putting critical workloads on it.
+It is the **0.0.4 release**, not a 1.0. The core request path, wallet settlement and console are implemented and tested, but the project does not claim completeness. Read [Status, honestly](./../guide/what-is-hermes-router.md#status-honestly) and the known gaps in [Routing](./../concepts/routing.md#known-gaps) before putting critical workloads on it.
 
 ## Does it require Docker?
 
@@ -19,7 +19,7 @@ No. One SQLite database has one writer, and the process takes a file lease. One 
 
 ## How do I back up?
 
-Back up the **whole data directory**: the database, `hermes-router.secret` and `hermes-router.jwt-secret`. The application backup endpoint returns a consistent database snapshot but does not include the key files. A database without the master key cannot decrypt upstream credentials.
+Back up the **whole data directory**: the database, `hermes-router.secret` and `hermes-router.jwt-secret`. The application backup endpoint returns a consistent database snapshot but does not include the key files. A database without the master key cannot decrypt upstream credentials. The database must be created once with `hermes-router migrate` before the first start; the server never creates or migrates it at runtime.
 
 ## Can I import existing API keys?
 
@@ -35,7 +35,7 @@ The first registered account is the initial `super_admin`. There is no API or co
 
 ## Does it support subscriptions or plans?
 
-No. The subscription/product domain is retired. Use the wallet, redeem codes and quota cards. When migrating a subscription-based gateway, convert remaining entitlement into wallet balance or codes; do not expect a 1:1 plan mapping.
+No. The subscription/product domain is retired. Use the wallet, gift codes and quota cards. When migrating a subscription-based gateway, convert remaining entitlement into wallet balance or codes; do not expect a 1:1 plan mapping.
 
 ## Do API keys have quotas, model allowlists or expiry?
 

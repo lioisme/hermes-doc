@@ -90,12 +90,8 @@ cache_price_usd_per_1m  = model_ratio × cache_ratio × 2
 
 - 각 사용자를 대상 정책을 충족하는 임시 비밀번호(기본: 8자 이상, 대문자/소문자/숫자)로 만듭니다.
 - `POST /api/v1/admin/users/{id}/wallet/adjust`로 `balance_usd`를 넣습니다.
-- **1000 USD 이상**의 단일 조정은 `202`를 반환하고 두 번째 재무 관리자가 필요합니다. 더 큰 잔액은 1000 미만 조정 여러 개로 나누거나 교환 코드를 발행하거나 데이터베이스 수준에서 두 번째 재무 관리자를 만드세요.
-- 플랫폼 지갑은 0에서 시작하고 마이너스 한도는 10,000 USD입니다. 이전 잔액 합계가 이를 넘으면 플랫폼 자금을 먼저 주입합니다:
-  ```bash
-  POST /api/v1/admin/platform-wallet/inject
-  {"amount_micros": 1000000000, "memo": "newapi migration float"}
-  ```
+- **1000 USD 이상**의 단일 조정은 `202`를 반환하고 두 번째 재무 관리자가 `/api/v1/admin/mint-requests/{id}/approve`로 승인해야 합니다. 더 큰 잔액은 1000 미만 조정 여러 개로 나누거나 데이터베이스 수준에서 두 번째 재무 관리자를 만드세요.
+- 미리 자금을 넣는 플랫폼 지갑이나 플랫폼 계정은 없습니다. 사용자 잔액은 입금 시 바로 지갑 명세로 기록되고 미커버 사용량은 명시적 미수금이 됩니다.
 
 ## 마이그레이션 실행
 
@@ -295,4 +291,4 @@ curl -fsS "$BASE/v1beta/models/gpt-4o-mini:generateContent" -H "x-goog-api-key: 
 ## 다음
 
 - [Sub2API에서](./sub2api.md) — 채널 대신 구독 계정.
-- [청구와 지갑](../concepts/billing.md) — 예약, 정산, 보존.
+- [청구와 지갑](../concepts/billing.md) — 요청 최종 정산과 지갑 명세.

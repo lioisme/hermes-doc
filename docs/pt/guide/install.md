@@ -10,13 +10,15 @@ Escolha a forma de implementação que corresponde ao anfitrião. Todas executam
 ## Docker (recomendado)
 
 ```bash
+docker volume create hermes-router-data
+docker run --rm -v hermes-router-data:/data ghcr.io/lioisme/hermes-router:latest migrate
 docker run -d --name hermes-router \
   -p 2017:2017 -v hermes-router-data:/data \
   ghcr.io/lioisme/hermes-router:latest
 ```
 
 - Multi-arquitetura: `linux/amd64` e `linux/arm64`.
-- Não são necessárias variáveis de ambiente. A base de dados, a chave mestra e a chave JWT são geradas dentro do volume no primeiro arranque.
+- Não são necessárias variáveis de ambiente. A chave mestra e a chave JWT são geradas dentro do volume; a base de dados é criada uma vez pelo comando `migrate` acima (o servidor nunca a cria nem migra em tempo de execução).
 - A imagem publicada é montada a partir de um binário pré-compilado sobre uma base `scratch`. O `Dockerfile` do repositório destina-se a compilações a partir do código-fonte e à CI, não sendo necessário em produção.
 - Verificação de saúde: `GET /ready`. A imagem de lançamento `scratch` não tem shell, pelo que o probe deve ser configurado no orquestrador; o `Dockerfile` de compilação a partir do código inclui um período de arranque de 30 s.
 
@@ -58,14 +60,16 @@ O módulo requer Magisk `25000` ou mais recente e recusa uma incompatibilidade d
 
 ## Compilar a partir do código-fonte
 
-Três repositórios têm de estar lado a lado: `hermes-router`, `hermes-core` e a consola `hermes-web`. As revisões dos dois repositórios pareados estão fixadas em `.github/hermes-core-revision` e `.github/hermes-web-revision`.
+Quatro repositórios têm de estar lado a lado: `hermes-router`, `hermes-core`, `hermes-driver` e a consola `hermes-web`. As revisões dos repositórios pareados estão fixadas em `.github/hermes-core-revision`, `.github/hermes-driver-revision` e `.github/hermes-web-revision`.
 
 ```bash
 git clone https://github.com/lioisme/hermes-router.git hermes-router
 git clone https://github.com/lioisme/hermes-core.git hermes-core
+git clone https://github.com/lioisme/hermes-driver.git hermes-driver
 git clone https://github.com/lioisme/hermes-web.git hermes-web
 cd hermes-router
 git -C ../hermes-core checkout --detach "$(tr -d '\r\n' < .github/hermes-core-revision)"
+git -C ../hermes-driver checkout --detach "$(tr -d '\r\n' < .github/hermes-driver-revision)"
 git -C ../hermes-web checkout --detach "$(tr -d '\r\n' < .github/hermes-web-revision)"
 (cd ../hermes-web && npm ci && npm run build)
 node scripts/webui_sync.mjs --from ../hermes-web/dist
@@ -118,7 +122,7 @@ Esta unidade é um exemplo, não um artefacto distribuído. Mantenha o diretóri
    ```bash
    ./hermes-router migrate --db /data/hermes-router.db
    ```
-   Efetua uma verificação de paridade do esquema e não aplica mais alterações quando falha (as gerações antigas são reparadas antes da verificação). Só escreve a nova geração do esquema em caso de sucesso.
+   Uma base em falta é criada a partir da linha de base (geração 38). Gerações existentes 35–37 sobem pela cadeia 35→36→37→38 numa transação; qualquer outra geração é rejeitada e o comando falha fechado. Use `--dry-run` ou `--status` para inspecionar sem escrever.
 4. Inicie o novo binário e verifique `GET /ready`.
 
 O módulo Magisk e o processo de lançamento aplicam a mesma ordem. Não há migração automática em tempo de execução.

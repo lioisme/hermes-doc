@@ -28,10 +28,10 @@ Se `/ready` reportar `master_secret_degraded: true`, pare e corrija a chave mest
 
 - Cada resposta inclui `x-request-id`; use-o para correlacionar linhas de utilização e registos de administração. Os registos gerais de pedidos não o incluem necessariamente.
 - `HERMES_ROUTER_LOG_FORMAT=json` emite linhas JSON.
-- `HERMES_ROUTER_LOG_DIR` passa a escrever ficheiros com rotação diária em vez do stdout; os ficheiros com mais de 14 dias são removidos.
+- `HERMES_ROUTER_LOG_MODE` seleciona `stdout`, `file` ou `both` (padrão `both` quando `HERMES_ROUTER_LOG_DIR` está definido). `HERMES_ROUTER_LOG_RETAIN_DAYS` (padrão 14, intervalo 1–90) remove ficheiros expirados no arranque.
 - `RUST_LOG=info` é o filtro predefinido. Aumente-o apenas para uma investigação delimitada; os registos de depuração podem incluir metadados de pedidos.
 
-Os registos não são um registo de faturação. O livro-razão é.
+Os registos não são um registo de faturação. Os factos das chamadas e os extratos da carteira são.
 
 ## Cópias de segurança
 
@@ -75,11 +75,9 @@ O restauro só aceita uma cópia de segurança do Hermes da mesma geração de e
 ./hermes-router migrate --db /data/hermes-router.db
 ```
 
-- Uma base de dados em falta é inicializada a partir da linha de base.
-- Uma base de dados existente é comparada com a linha de base, objeto a objeto.
-- Objetos em falta, alterados ou extra são impressos e o comando termina com código diferente de zero. Uma geração antiga é reparada antes da verificação; após uma falha não são aplicadas mais alterações.
-- Em caso de paridade, escreve o novo `user_version` e sela a instalação.
-- Um avanço na geração do esquema também reconstrói os agregados.
+- Uma base em falta é criada a partir da linha de base (geração 38).
+- Gerações existentes 35–37 sobem pela cadeia 35→36→37→38 numa transação; qualquer outra geração é rejeitada e falha fechado.
+- `--dry-run` corre a cadeia e faz rollback; `--status` reporta a geração atual sem escrever.
 
 Não há migração automática em tempo de execução. Iniciar um binário contra uma geração mais antiga falha de forma segura.
 

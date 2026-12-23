@@ -22,35 +22,36 @@ Não é um provedor de modelos, não é um SaaS alojado e não é um balanceador
 | Camada | O que faz |
 |---|---|
 | Entrada | OpenAI Chat Completions, OpenAI Responses, Anthropic Messages e dialetos Gemini |
-| Invoker | O único caminho para uma chamada upstream: autenticar → reservar saldo → encaminhar → chamar → medir → liquidar |
-| Provedores | 12 crates de drivers próprios (14 nomes registados), incluindo um driver `custom` para qualquer upstream compatível com OpenAI |
-| Encaminhamento | Duas políticas de encaminhamento e três políticas de credenciais, failover por endpoint e saúde persistente das credenciais |
-| Carteira | Saldos inteiros em micro-USD, reservas, livro-razão de partidas dobradas e verificações de conservação |
+| Invoker | O único caminho para uma chamada upstream: autenticar → portão de saldo → encaminhar → chamar → medir → liquidação no fim do pedido |
+| Provedores | 22 crates de drivers incluídos (24 nomes registados: 5 próprios e 17 públicos de fornecedores), incluindo um driver `custom` para qualquer upstream compatível com OpenAI, Anthropic ou Gemini |
+| Encaminhamento | Duas políticas de encaminhamento e três de credenciais, failover por endpoint e estado de cooldown local ao processo, limitado |
+| Carteira | Saldo inteiro em micro-USD, liquidação no fim do pedido, extrato append-only e valores a receber explícitos |
 | Consola | Vue 3 + shadcn-vue, incorporada em tempo de compilação, claro/escuro, cinco idiomas |
 
 ## Visão geral
 
 | Item | Valor |
 |---|---|
-| Versão atual | `0.0.3` — primeira versão pública |
+| Versão atual | `0.0.4` |
 | Licença | AGPL-3.0-only |
 | Runtime | Rust, rustls, SQLite, interface Web incorporada |
 | Anfitriões suportados | Linux, macOS, Windows, Android (incluindo Magisk) |
 | Armazenamento de dados | Uma base de dados SQLite, escritor único; uma instância suportada |
 | Protocolos de entrada | 4 |
-| Crates de drivers integrados | 12 (14 nomes registados) |
+| Crates de drivers incluídos | 22 (24 nomes registados) |
 | Políticas de encaminhamento | 2 |
 | Políticas de credenciais | 3 |
 | Idiomas da consola | English, 简体中文, 日本語, 한국어, Português |
 
 ## Estado, com honestidade
 
-Esta é a **primeira versão pública 0.0.3**. O caminho principal dos pedidos, o livro-razão de faturação, a consola e os alvos de distribuição estão implementados e testados, mas o projeto não reivindica estar completo para produção.
+Esta é a **versão 0.0.4**. O caminho principal dos pedidos, a liquidação da carteira, a consola e os alvos de distribuição estão implementados e testados, mas o projeto não reivindica estar completo para produção.
 
 Dois limites são importantes antes de colocar em produção:
 
 - **Só uma instância é suportada.** O SQLite tem um escritor único e o processo assume um lease de ficheiro. A operação multi-nó ainda não é suportada.
-- **Algumas opções anunciadas estiveram a estabilizar.** As versões anteriores listavam seis estratégias de encaminhamento e quatro políticas de tentativa; quatro das estratégias e as quatro políticas eram quase duplicadas e foram reformadas na 0.0.3. As linhas com um nome reformado mantêm um significado definido. Consulte [Encaminhamento e failover](./../concepts/routing.md) para a semântica atual.
+- **As opções de encaminhamento convergiram.** Versões anteriores listavam seis estratégias de encaminhamento e quatro políticas de tentativa; estão reformadas e as linhas antigas mantêm um significado definido (`failover`/`least_cost` como `ordered`, as restantes como `weighted`/`rotate`). Consulte [Encaminhamento e failover](./../concepts/routing.md) para as atuais duas políticas de encaminhamento e três de credenciais.
+- **A base de dados é criada offline.** O servidor nunca migra automaticamente em tempo de execução; execute `hermes-router migrate` uma vez antes do primeiro arranque e de novo após atualizações de esquema.
 
 As [FAQ](./../reference/faq.md) listam o resto das limitações conhecidas.
 

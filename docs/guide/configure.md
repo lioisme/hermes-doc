@@ -19,13 +19,16 @@ The config file is JSON with optional `jwt_secret` and `channel_secret` keys; en
 | `--config <path>` | Optional config file. |
 | `--bind <addr>` | Listen address. Default: `0.0.0.0`. |
 | `--port <port>` | Listen port. Default: `2017`. |
-| `--public-base-url <url>` | Public origin used for links and callbacks. Empty means derive from the request host. |
+| `--public-base-url <url>` | Public origin used for links and OAuth callbacks. Empty means derive from the request host. |
+| `--console-base-url <url>` | Console origin used for OAuth redirects and payment return URLs. |
 | `--trusted-proxy <cidr>` | Trusted reverse-proxy CIDR. Repeatable; each flag appends. Loopback is always trusted. |
-| `migrate` | Offline schema migration subcommand. |
+| `migrate [--dry-run\|--status]` | Offline database creation/migration (generation 38; chain 35→38). The server itself never creates or migrates the database. |
+| `restore` | Apply an uploaded pending restore while the server is stopped. |
+| `retention` | Run one explicit retention pass for an external scheduler. |
 
 ```bash
-./hermes-router --db /data/hermes-router.db --bind 127.0.0.1 --port 2017
 ./hermes-router migrate --db /data/hermes-router.db
+./hermes-router --db /data/hermes-router.db --bind 127.0.0.1 --port 2017
 ```
 
 ## Environment variables
@@ -40,6 +43,9 @@ These are the keys that matter for a normal deployment. The complete list, with 
 | `HERMES_ROUTER_ENV` | `dev` | `production` sets `Secure` cookies and enables the data-fork guard; logging is configured separately. |
 | `HERMES_ROUTER_DEPLOYMENT_ROLE` | `standalone` | `standalone`, `staging` or `test-replica`; `/ready` exposes it. |
 | `HERMES_ROUTER_PUBLIC_BASE_URL` | empty | External origin; invalid values fail at startup. |
+| `HERMES_ROUTER_CONSOLE_BASE_URL` | empty | Console origin for OAuth redirects and payment returns. |
+| `HERMES_ROUTER_CORS_ALLOWED_ORIGINS` | empty | Comma-separated allowed origins; empty disables cross-origin access. |
+| `HERMES_ROUTER_WEBUI_ENABLED` | `true` | `false` serves only the REST API and answers document routes with JSON 404. |
 | `HERMES_ROUTER_TRUSTED_PROXIES` | empty | Comma-separated CIDRs. |
 | `HERMES_ROUTER_CHANNEL_SECRET` | auto | Master key for upstream credentials, payment and mail ciphertext. Empty: generate `hermes-router.secret`. |
 | `JWT_SECRET` | auto | HS256 signing key. Empty: generate `hermes-router.jwt-secret`. |
@@ -48,8 +54,12 @@ These are the keys that matter for a normal deployment. The complete list, with 
 | `HERMES_ROUTER_DB_BUSY_TIMEOUT_MS` | `10000` | Wait for the single writer. |
 | `HERMES_ROUTER_METRICS_TOKEN` | empty | Bearer token for remote `/metrics`; empty means loopback only. |
 | `HERMES_ROUTER_LOG_FORMAT` | text | `json` for structured logs. |
-| `HERMES_ROUTER_LOG_DIR` | empty | Daily-rotated log directory; empty means stdout only. |
+| `HERMES_ROUTER_LOG_MODE` | `both` with a log dir, else `stdout` | `stdout`, `file` or `both`. |
+| `HERMES_ROUTER_LOG_DIR` | empty | Daily-rotated log directory; empty disables the file writer. |
+| `HERMES_ROUTER_LOG_RETAIN_DAYS` | `14` | Rotated-file retention (1–90); expired files are pruned at startup. |
 | `STATIC_DIR` | empty | Serve the console from a filesystem directory instead of the embedded copy. |
+| `HERMES_ROUTER_ARCHIVE_ENABLED` | `true` | Cold-archive settled call logs when hot budgets are exceeded. |
+| `HERMES_ROUTER_ARCHIVE_DIR` | `<db dir>/archive` | Cold archive directory. |
 | `RUST_LOG` | `info` | Tracing filter. |
 | `MIMALLOC_PURGE_DELAY` | — | `0` returns memory promptly; useful for predictable RSS. |
 
@@ -73,11 +83,10 @@ PORT=2018 ./hermes-router --port 2019
 | `hermes-router.db-wal`, `-shm` | WAL and shared-memory files. |
 | `hermes-router.secret` | Master key for credential, payment and mail ciphertext. |
 | `hermes-router.jwt-secret` | JWT signing key. |
-| `hermes-router.installed` | Installation marker; keeps first-boot initialization idempotent. |
 | `{db}.lock` | Single-instance file lease. |
 | `{db}.pending-restore` | Uploaded database waiting for a restart. |
 
-Do not treat this directory as a cache. Deleting it removes the installation, the users, the ledger and the ability to decrypt credentials.
+Do not treat this directory as a cache. Deleting it removes the users, calls, wallet statements and the ability to decrypt credentials.
 
 ## Health and observability
 
@@ -89,6 +98,14 @@ Do not treat this directory as a cache. Deleting it removes the installation, th
 | `GET /api/v1/public/config` | none | Public feature switches. |
 
 Readiness is the endpoint to put in a container or load-balancer check. Liveness stays 200 even when its provider-count query fails, so a database hiccup does not restart a process that can recover.
+
+## Provider egress proxy
+
+A provider instance may carry an egress proxy as `config.proxy_url`. It is never stored in `config`: it is sealed into `provider_instances.proxy_url_cipher` (AAD bound to the row id) and exposed only as `proxy_url_hint` (`scheme://host:port`) plus `has_proxy_url`. `GET /api/v1/admin/provider-instances/{id}/proxy-url/reveal` returns the plaintext and records an audit event. The driver must declare `egress_proxy_allowed`.
+
+- `http://`, `https://`, `socks5://`, `socks5h://` are passed to the driver HTTP stack.
+- `vless://` links (REALITY and Vision supported; `X25519MLKEM768` hybrid key share) are terminated in-process by a loopback SOCKS5 bridge that starts lazily on first use.
+- Invalid or unsupported values fail closed with `proxy_misconfigured` or `proxy_unsupported`; the gateway never silently connects directly.
 
 ## Settings that live in the console
 

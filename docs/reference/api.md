@@ -81,16 +81,18 @@ Common stable codes:
 | 400 | `unsupported_parameter` | The selected upstream cannot carry a requested parameter. |
 | 401 | `invalid_api_key` | Missing or unknown key. |
 | 401 | `api_key_disabled` | The key exists but is disabled. |
-| 402 | `insufficient_balance` | The wallet has no available balance after holds. |
+| 402 | `insufficient_balance` | The wallet balance is below the request's required amount. |
 | 404 | `model_not_found` | No platform model row with that name. An inactive model returns `503 model_withdrawn`; an unrouted model returns a 503 code. |
 | 404 | `protocol_disabled` | The ingress protocol is disabled. |
 | 422 | `modality_unsupported` | The target dialect cannot represent the requested modality. |
 | 429 | `rate_limit_exceeded` | A protection limit was hit. |
-| 502 | `upstream_transport` | The upstream connection or response failed. |
+| 429 | `provider_capacity_exhausted` / `provider_credential_cooling` | Capacity is exhausted or the credential is cooling; includes `Retry-After`. |
+| 502 | `upstream_transport` | The upstream connection, response or driver request build failed. |
 | 503 | `no_available_upstream` | No route or credential can serve the request. |
-| 503 | `credential_unavailable` | All credentials for the channel are inactive or expired. Cooling credentials surface as `no_available_upstream`. |
+| 503 | `credential_unavailable` | No usable credential exists for the provider (for example all rows are disabled). |
 | 503 | `upstream_quota_exhausted` | The upstream rejected the account for quota reasons. |
 | 503 | `model_withdrawn` | The platform model is not active. |
+| 503 | `db_busy` / `db_unavailable` | Database write contention or unavailability. |
 
 Upstream status codes and error bodies are not passed through verbatim. The client sees a gateway-built envelope in the ingress dialect.
 
@@ -108,8 +110,8 @@ Upstream status codes and error bodies are not passed through verbatim. The clie
 | `POST /api/v1/admin/virtual-models/{id}/routes` | Link a platform model to an upstream model. |
 | `POST /api/v1/admin/users` | Create a user. |
 | `POST /api/v1/admin/users/{id}/wallet/adjust` | Adjust a wallet in USD; ≥1000 needs a second finance admin. |
-| `POST /api/v1/admin/platform-wallet/inject` | Add platform backing funds (micros). |
-| `POST /api/v1/admin/redeem-codes` | Mint redeem codes against escrow. |
+| `POST /api/v1/admin/mint-requests/{id}/approve` | Second finance admin approves a large wallet adjustment. |
+| `POST /api/v1/admin/marketing/codes` | Create a gift code batch. |
 | `POST /api/v1/keys` | Create a user API key (the user’s own JWT only). The prefix defaults to `sk` (`api_key_prefix`). |
 | `POST /api/v1/admin/backup` | Download a consistent SQLite snapshot. |
 | `GET /health`, `GET /ready`, `GET /metrics` | Operations surface. |
@@ -120,5 +122,5 @@ The repository also ships [`docs/API.md`](https://github.com/lioisme/hermes-rout
 
 ## Next
 
-- [Built-in drivers](./drivers.md) — the 12 first-party driver crates.
+- [Bundled drivers](./drivers.md) — the 5 first-party and 17 public vendor driver crates.
 - [Migrate from NewAPI](../migrate/newapi.md) — these endpoints in a real sequence.

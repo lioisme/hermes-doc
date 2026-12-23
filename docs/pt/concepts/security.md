@@ -11,18 +11,18 @@ O gateway fica entre os chamadores e as chaves upstream. Por isso guarda dois ti
 
 | Mecanismo | Onde funciona | Detalhes |
 |---|---|---|
-| Token de acesso JWT | Consola, APIs de conta e inferência do gateway | Curta duração (15 minutos por omissão), assinado com HS256. |
-| Token de atualização | `/api/v1/auth/refresh` | 7 dias por omissão. As sessões podem ser revogadas incrementando `token_version`. |
-| Chave de API | `/v1/*` e rotas de usage/catalog (GatewayAuth) | Por utilizador; o proprietário pode revelar o valor completo mais tarde. Prefixo predefinido `sk`. |
+| Token JWT de acesso | Consola, APIs de conta e inferência do gateway | Curto (15 minutos por omissão), assinado HS256, leva um `sid` que aponta a uma linha `user_sessions`. |
+| Token de atualização | `/api/v1/auth/refresh` | 7 dias por omissão. O refresh roda o `jti` guardado; as sessões podem ser revogadas individualmente, por logout ou `revoke-all`. |
+| Chave de API | `/v1/*` e rotas de usage/catalog do gateway (GatewayAuth) | Por utilizador; o proprietário pode revelar o valor completo mais tarde. Prefixo predefinido `sk`. |
 | `x-api-key` | Toda a entrada do gateway | Estilo SDK Anthropic; mesma cadeia de autenticação. |
 | `x-goog-api-key` | Toda a entrada do gateway | Estilo SDK Gemini; mesma cadeia de autenticação. |
 
 As chaves de API não conseguem gerir chaves, carteiras ou recursos de administração. As chamadas de gestão requerem um JWT.
 
-Um JWT é validado contra o registo do utilizador, o indicador de ativo e `token_version`. Alterar uma palavra-passe, desativar um utilizador ou revogar sessões invalida os tokens de acesso existentes no pedido seguinte.
+Um JWT é validado contra o registo do utilizador, o indicador de ativo, `token_version` e a linha `user_sessions` indicada por `sid`. Uma linha de sessão revogada ou expirada rejeita o token imediatamente. Alterar uma palavra-passe, desativar um utilizador ou revogar sessões invalida os tokens de acesso existentes no pedido seguinte.
 
-::: warning Atualização sem estado
-Os tokens de atualização são autónomos e válidos até expirarem. O servidor não guarda estado por sessão nem consome o `jti` em cada atualização. O logout forçado é feito incrementando `token_version` (alteração de palavra-passe, desativação do utilizador, revogação de todas as sessões). Se um token for exposto, revogue essa geração de sessões; rodar apenas o token não invalida o token exposto.
+::: info As sessões são linhas
+Cada início de sessão cria uma linha `user_sessions` (no máximo 100 por utilizador; as mais antigas são descartadas). Os tokens de acesso e refresh levam `sid`; o refresh roda o `jti` guardado. `POST /api/v1/auth/logout` revoga a sessão atual, enquanto `revoke-all` incrementa `token_version` e revoga todas as linhas. Tokens emitidos antes da atualização de sessões são rejeitados, pelo que os utilizadores iniciam sessão uma vez após atualizar.
 :::
 
 ## Chaves de API por utilizador
@@ -35,12 +35,12 @@ Os tokens de atualização são autónomos e válidos até expirarem. O servidor
 
 ## Credenciais upstream
 
-- As chaves de API e o material OAuth são cifrados com AES-256-GCM antes do armazenamento.
-- O texto cifrado está vinculado a um AAD específico do domínio, pelo que um texto cifrado de credencial não pode ser reutilizado noutro domínio.
+- Chaves de API, material OAuth e proxies de saída do provedor são cifrados com AES-256-GCM antes de armazenar. O proxy de saída é selado em `provider_instances.proxy_url_cipher` com o id da linha no AAD e devolvido apenas como `proxy_url_hint` mascarado; revelar o texto simples é um endpoint de administração dedicado e auditado. Proxies inválidos ou não suportados (incluindo formas `vless://`) falham fechados com `proxy_misconfigured` ou `proxy_unsupported` e nunca recorrem a ligação direta.
+- O texto cifrado está ligado a um AAD específico do domínio, pelo que não pode ser reproduzido noutro domínio.
 - A chave mestra vem de `HERMES_ROUTER_CHANNEL_SECRET` ou é gerada como `hermes-router.secret` no diretório de dados.
-- A desencriptação ocorre no invoker, no caminho de revelação de administração, nos caminhos de revelação/sonda das credenciais do utilizador, na validação/saldo de credenciais e nos fluxos OAuth upstream.
-- Falhas de desencriptação de correio/OAuth no arranque são fail-closed e expostas por `/ready`; as credenciais upstream são desencriptadas por pedido. Uma base de dados com texto cifrado mas sem chave mestra não é silenciosamente “vazia”.
-- A chave mestra pode ser rodada com o endpoint de rotação de segredo de administração; os domínios de texto cifrado são recifrados em conjunto.
+- A desencriptação acontece no invoker, no caminho de revelação de administração, nos caminhos de revelação/sonda da própria credencial do utilizador, nos handlers de validação/saldo de credenciais e nos fluxos OAuth upstream.
+- Falhas de desencriptação de correio/OAuth no arranque são fail-closed e expostas por `/ready`; credenciais de provedor são desencriptadas por pedido. Uma base de dados com texto cifrado mas sem chave mestra não é silenciosamente "vazia".
+- A chave mestra pode ser rodada com o endpoint admin rotate-secret; os domínios de texto cifrado são recifrados em conjunto.
 
 ## Papéis e autorização
 

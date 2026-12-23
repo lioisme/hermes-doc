@@ -30,7 +30,7 @@ O mapeamento abaixo baseia-se no esquema do Sub2API **v0.2.27** na cópia doador
 
 - **Chaves de API.** Reemitir e rodar.
 - **Credenciais de conta cifradas.** Precisa de texto simples ou de um fluxo de reautorização.
-- **Contas apenas OAuth.** Nenhum dos 12 drivers incluídos implementa um fluxo OAuth upstream (todos declaram `api_key`). Reemita uma chave API no upstream; o `custom` também só aceita chaves API.
+- **Contas apenas OAuth.** A aquisição de credenciais varia por driver; palavras-passe ou cookies de contas Sub2API não podem ser importados tal como estão. Reemita uma chave API no upstream ou adicione uma credencial compatível com a aquisição declarada pelo driver; o `custom` só aceita chaves API.
 - **Concorrência por utilizador e por conta.** O Hermes não tem um parâmetro de concorrência por utilizador/conta; a capacidade é expressa através do encaminhamento e da configuração do provedor.
 - **Proxies HTTP por conta.** O driver custom não permite proxies de saída. Mova o proxy para a camada de rede ou use um driver que o suporte.
 - **Grupos, grupos exclusivos e janelas de subscrição diárias/semanais/mensais.** Use o saldo da carteira, códigos de resgate ou cartões de quota.
@@ -44,7 +44,7 @@ O mapeamento abaixo baseia-se no esquema do Sub2API **v0.2.27** na cópia doador
 3. Decida o agrupamento de contas: um provedor Hermes por (plataforma, URL base), com uma credencial por conta.
 4. Obtenha as credenciais em texto simples ou liste as contas que precisam de reautorização.
 5. Inicie o Hermes com uma base de dados vazia e registe o administrador inicial.
-6. Injete fundos de suporte da plataforma se o total migrado das carteiras exceder o limite negativo de 10,000 USD.
+6. Não há carteira da plataforma a pré-financiar; credite os utilizadores diretamente com ajustes de carteira de administração.
 
 Uma exportação PostgreSQL para JSON tem este aspeto:
 

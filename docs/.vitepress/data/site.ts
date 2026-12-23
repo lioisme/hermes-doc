@@ -11,7 +11,7 @@ export const SITE = {
   docker: 'ghcr.io/lioisme/hermes-router:latest',
   demo: 'https://tokenrs.cc.cd/',
   license: 'AGPL-3.0-only',
-  version: '0.0.3',
+  version: '0.0.4',
   qq: 'https://qm.qq.com/q/4nVsqngg1y',
   telegram: 'https://t.me/+yLS1NDNlAbVmMThl',
 } as const

@@ -33,7 +33,7 @@ Chromium is reused from `~/Library/Caches/ms-playwright`; set `CHROME_PATH` if n
 - Follow `hermes-router/docs/TERMS.md`: provider, credential, upstream model, platform model, routing rule, API key, wallet, top-up, payment order, redeem code. Chinese pages must not use 供应商 / 凭据 / 优惠码 / 商品订单 / 虚拟模型.
 - Do not add performance numbers, benchmarks, SLA claims or competitor superiority claims without a source. The comparison table is design trade-offs, not a benchmark.
 - The product is pre-release. `docs/.vitepress/data/site.ts` holds the version and must equal the latest released `hermes-router` version (`[workspace.package].version`). Do not imply 1.0 or “production-complete”.
-- Known limits are documented on purpose: the `retired` state, refresh-token semantics, single-instance SQLite, no per-key quota/model/IP allowlist, no key/password import.
+- Known limits are documented on purpose: single-instance SQLite, no per-key quota/model/IP allowlist, no key/password import, and process-local cooldown state cleared on restart.
 - Routing has two policies (`ordered`, `weighted`) and credentials have three (`rotate`, `ordered`, `weighted`); the names in `docs/.vitepress/data/drivers.ts` are the only place the home page lists them. The six routing strategies and four attempt policies of earlier releases are retired; the concept page states how rows with a retired name behave.
 - The console is its own repository (`hermes-web`). The gateway embeds a build of it, and the same build can be hosted on any static host with a configured API base. Do not describe the console as a directory of `hermes-router` or as impossible to host separately.
 

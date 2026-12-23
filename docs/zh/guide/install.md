@@ -10,13 +10,15 @@ description: Docker、八个平台的 release 二进制、Android Magisk 模块�
 ## Docker（推荐）
 
 ```bash
+docker volume create hermes-router-data
+docker run --rm -v hermes-router-data:/data ghcr.io/lioisme/hermes-router:latest migrate
 docker run -d --name hermes-router \
   -p 2017:2017 -v hermes-router-data:/data \
   ghcr.io/lioisme/hermes-router:latest
 ```
 
 - 多架构：`linux/amd64` 与 `linux/arm64`。
-- 不需要环境变量。数据库、主密钥与 JWT 密钥会在数据卷内首次启动时生成。
+- 不需要环境变量。主密钥与 JWT 密钥会在数据卷内自动生成；数据库由上面的 `migrate` 命令创建一次（服务本身从不创建或迁移数据库）。
 - 发布镜像由预编译二进制在 `scratch` 基底上组装。仓库里的 `Dockerfile` 用于源码构建与 CI，不是生产必需。
 - 健康检查：`GET /ready`。`scratch` 发布镜像没有 shell，请在编排层配置探针；源码构建用的 `Dockerfile` 自带 30 秒启动宽限。
 
@@ -58,14 +60,16 @@ LD_LIBRARY_PATH=. ./hermes-router --port 2017
 
 ## 从源码构建
 
-三个仓库必须并列：`hermes-router`、`hermes-core` 与控制台 `hermes-web`。两个配对仓的 revision 分别固定在 `.github/hermes-core-revision` 与 `.github/hermes-web-revision`。
+四个仓库必须并列：`hermes-router`、`hermes-core`、`hermes-driver` 与控制台 `hermes-web`。三个配对仓的 revision 分别固定在 `.github/hermes-core-revision`、`.github/hermes-driver-revision` 与 `.github/hermes-web-revision`。
 
 ```bash
 git clone https://github.com/lioisme/hermes-router.git hermes-router
 git clone https://github.com/lioisme/hermes-core.git hermes-core
+git clone https://github.com/lioisme/hermes-driver.git hermes-driver
 git clone https://github.com/lioisme/hermes-web.git hermes-web
 cd hermes-router
 git -C ../hermes-core checkout --detach "$(tr -d '\r\n' < .github/hermes-core-revision)"
+git -C ../hermes-driver checkout --detach "$(tr -d '\r\n' < .github/hermes-driver-revision)"
 git -C ../hermes-web checkout --detach "$(tr -d '\r\n' < .github/hermes-web-revision)"
 (cd ../hermes-web && npm ci && npm run build)
 node scripts/webui_sync.mjs --from ../hermes-web/dist
@@ -118,7 +122,7 @@ WantedBy=multi-user.target
    ```bash
    ./hermes-router migrate --db /data/hermes-router.db
    ```
-   它会做 schema 对账；对账失败后不再改动（旧代次会先做修复），只有成功才写入新代次。
+   空库按基线创建（代次 38）；既有 35–37 代次在一个事务里沿 35→36→37→38 升级；其他代次被拒绝并 fail-closed。可用 `--dry-run` 或 `--status` 只读查看。
 4. 启动新二进制，检查 `GET /ready`。
 
 Magisk 模块与发布流程使用同样顺序。运行期没有自动迁移。

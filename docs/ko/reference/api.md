@@ -81,16 +81,18 @@ Gemini 스트리밍/비스트리밍 오류는 모두 Google RPC 응답 형식을
 | 400 | `unsupported_parameter` | 선택한 업스트림이 요청한 파라미터를 전달할 수 없습니다. |
 | 401 | `invalid_api_key` | 키가 없거나 알 수 없습니다. |
 | 401 | `api_key_disabled` | 키는 있지만 비활성입니다. |
-| 402 | `insufficient_balance` | 예약 금액을 빼고 나면 지갑에 사용 가능한 잔액이 없습니다. |
+| 402 | `insufficient_balance` | 지갑 잔액이 요청에 필요한 금액보다 적습니다. |
 | 404 | `model_not_found` | 해당 이름의 플랫폼 모델이 없습니다. 비활성 모델은 `503 model_withdrawn`, 라우트가 없는 모델은 503 코드를 반환합니다. |
-| 404 | `protocol_disabled` | 인그레스 프로토콜이 비활성화되어 있습니다. |
-| 422 | `modality_unsupported` | 대상 방언이 요청한 모달리티를 표현할 수 없습니다. |
+| 404 | `protocol_disabled` | 인그레스 프로토콜이 비활성화되었습니다. |
+| 422 | `modality_unsupported` | 대상 방언이 요청된 모달리티를 표현할 수 없습니다. |
 | 429 | `rate_limit_exceeded` | 보호 한도에 걸렸습니다. |
-| 502 | `upstream_transport` | 업스트림 연결 또는 응답이 실패했습니다. |
+| 429 | `provider_capacity_exhausted` / `provider_credential_cooling` | 용량 소진 또는 자격 증명 쿨다운 중; `Retry-After` 포함. |
+| 502 | `upstream_transport` | 업스트림 연결, 응답 또는 드라이버 요청 구성이 실패했습니다. |
 | 503 | `no_available_upstream` | 요청을 처리할 라우트나 자격 증명이 없습니다. |
-| 503 | `credential_unavailable` | 채널의 모든 자격 증명이 비활성 또는 만료되었습니다. 쿨다운은 `no_available_upstream`으로 나타납니다. |
+| 503 | `credential_unavailable` | 공급자에 사용 가능한 자격 증명이 없습니다(예: 모든 행 비활성). |
 | 503 | `upstream_quota_exhausted` | 업스트림이 할당량 이유로 계정을 거부했습니다. |
 | 503 | `model_withdrawn` | 플랫폼 모델이 활성 상태가 아닙니다. |
+| 503 | `db_busy` / `db_unavailable` | 데이터베이스 쓰기 경합 또는 사용 불가. |
 
 업스트림 상태 코드와 오류 본문은 그대로 전달되지 않습니다. 클라이언트는 인그레스 방언으로 게이트웨이가 만든 응답을 봅니다.
 
@@ -108,8 +110,8 @@ Gemini 스트리밍/비스트리밍 오류는 모두 Google RPC 응답 형식을
 | `POST /api/v1/admin/virtual-models/{id}/routes` | 플랫폼 모델을 업스트림 모델에 연결. |
 | `POST /api/v1/admin/users` | 사용자 생성. |
 | `POST /api/v1/admin/users/{id}/wallet/adjust` | USD로 지갑 조정. 1000 이상은 두 번째 재무 관리자 필요. |
-| `POST /api/v1/admin/platform-wallet/inject` | 플랫폼 뒷받침 자금 추가(micro). |
-| `POST /api/v1/admin/redeem-codes` | 에스크로에 대해 교환 코드 발행. |
+| `POST /api/v1/admin/mint-requests/{id}/approve` | 두 번째 재무 관리자가 대액 지갑 조정을 승인. |
+| `POST /api/v1/admin/marketing/codes` | 기프트 코드 배치 생성. |
 | `POST /api/v1/keys` | 사용자 API 키 생성(사용자 본인의 JWT만). 접두사 기본값 `sk`(`api_key_prefix`). |
 | `POST /api/v1/admin/backup` | 일관된 SQLite 스냅샷 다운로드. |
 | `GET /health`, `GET /ready`, `GET /metrics` | 운영 표면. |
@@ -120,5 +122,5 @@ Gemini 스트리밍/비스트리밍 오류는 모두 Google RPC 응답 형식을
 
 ## 다음
 
-- [내장 드라이버](./drivers.md) — 12개 자체 드라이버 crate.
+- [번들 드라이버](./drivers.md) — 자체 5개와 공개 벤더 17개 드라이버 crate.
 - [NewAPI에서 마이그레이션](../migrate/newapi.md) — 이 엔드포인트들을 실제 순서로.
