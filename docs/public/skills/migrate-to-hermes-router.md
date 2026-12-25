@@ -11,11 +11,11 @@ Use this skill when a running AI gateway must be replaced by Hermes Router witho
 
 1. **The source is read-only.** Never update, delete or “fix” rows in NewAPI, one-api or Sub2API.
 2. **Never print secrets.** No API keys, password hashes, OAuth tokens, encrypted credentials or connection strings in chat, logs, commits or reports.
-3. **One writer on the target.** Do not run the gateway and the importer against the same database at the same time. Stop the gateway for the write phase, or use a maintenance instance.
+3. **One writer on the target.** Run `hermes-router migrate` with the target gateway stopped, then start one instance. Keep it running for both the dry run and the import: `migrate.mjs` calls its HTTP API and never opens the target database.
 4. **Dry run before writing.** Produce a plan with counts, skipped rows, wallet totals, URL normalizations and approval-threshold hits. Wait for explicit approval.
 5. **Do not promise what cannot migrate.** API keys, passwords, group pricing, subscriptions, per-key quotas, model/IP allowlists, token expiry, historical logs and payment records do not migrate.
 6. **One supported Hermes instance.** Do not put two replicas behind a load balancer or point two gateways at one database.
-7. **Rollback is the source.** Keep the source running and read-only until the canary passes. Hermes never writes back to it.
+7. **Rollback is the source.** Keep a restorable, read-only source until the canary passes. Hermes never writes back to it.
 
 ## Inputs
 
@@ -101,7 +101,7 @@ Normalization rules:
 
 ## Phase 1b — NewAPI extraction (practised, not theoretical)
 
-This exact path was run on 2026-12-06 against a source build of the NewAPI donor snapshot **6e40d9a6 (2026-12-05)**; the inspected release line is **v1.0.0-rc.52**. The source was driven through its real admin API, stopped, exported from its real database, imported into a real Hermes gateway, and verified with a billed canary.
+Historical example only, not evidence for a new migration. The 2026-12-06 run was performed against a source build of the NewAPI donor snapshot **6e40d9a6 (2026-12-05)**; the inspected release line is **v1.0.0-rc.52**. The source was driven through its real admin API, stopped, exported from its real database, imported into a real Hermes gateway, and verified with a billed canary.
 
 ### 1. Start NewAPI with SQLite
 
@@ -187,14 +187,16 @@ With NewAPI’s default `$0.002/1K` ratio basis this yields input `$1/1M`, outpu
 
 ### 6. Stop the source and export the real database
 
+Save the [exporter](https://hermesrouter.org/tools/export-newapi.mjs) and [importer](https://hermesrouter.org/tools/migrate.mjs) in the working directory. The exporter needs the `sqlite3` CLI with `-json` support.
+
 ```bash
 # stop NewAPI first; SQLite must not have a second writer
-node /tools/export-newapi.mjs \
+node export-newapi.mjs \
   --db ./newapi.db \
   --out ./newapi-bundle.json
 ```
 
-The exporter, tested in this run:
+Exporter behavior:
 
 - reads `channels`, `users`, `tokens`, `options` read-only via `sqlite3 -json`;
 - skips `role >= 10` (root/admin) by default;
@@ -211,15 +213,13 @@ Without `--temp-password` the exporter generates a unique, policy-compliant pass
 ```bash
 export HERMES_ADMIN_USER=gwadm
 export HERMES_ADMIN_PASSWORD='...'
-node /tools/migrate.mjs --bundle ./newapi-bundle.json \
-  --target http://127.0.0.1:20171 \
-  --admin-user "$HERMES_ADMIN_USER" --admin-pass "$HERMES_ADMIN_PASSWORD" --dry-run
-node /tools/migrate.mjs --bundle ./newapi-bundle.json \
-  --target http://127.0.0.1:20171 \
-  --admin-user "$HERMES_ADMIN_USER" --admin-pass "$HERMES_ADMIN_PASSWORD"
+node migrate.mjs --bundle ./newapi-bundle.json \
+  --target http://127.0.0.1:20171 --dry-run
+node migrate.mjs --bundle ./newapi-bundle.json \
+  --target http://127.0.0.1:20171
 ```
 
-Observed result in this run:
+Historical results (2026-12-06); record fresh results for each migration:
 
 - Hermes platform model `public-model` routed to upstream `mock-chat`;
 - `POST /v1/chat/completions` returned 200 with content `mock ok`;
@@ -238,13 +238,12 @@ Observed result in this run:
 
 ## Phase 2 — dry run and write
 
-Download the importer from `/tools/migrate.mjs` and run:
+Save the [importer](https://hermesrouter.org/tools/migrate.mjs) in the working directory and run:
 
 ```bash
 export HERMES_ADMIN_USER=gwadm
 export HERMES_ADMIN_PASSWORD='...'
-node migrate.mjs --bundle ./bundle.json --target http://127.0.0.1:2017 \
-  --admin-user "$HERMES_ADMIN_USER" --admin-pass "$HERMES_ADMIN_PASSWORD" --dry-run
+node migrate.mjs --bundle ./bundle.json --target http://127.0.0.1:2017 --dry-run
 ```
 
 Review the reported counts, skips, errors and wallet chunks. Then stop and ask for approval.
@@ -252,15 +251,14 @@ Review the reported counts, skips, errors and wallet chunks. Then stop and ask f
 After approval:
 
 ```bash
-node migrate.mjs --bundle ./bundle.json --target http://127.0.0.1:2017 \
-  --admin-user "$HERMES_ADMIN_USER" --admin-pass "$HERMES_ADMIN_PASSWORD"
+node migrate.mjs --bundle ./bundle.json --target http://127.0.0.1:2017
 ```
 
 There is no Sub2API exporter in this repository. For Sub2API, build the same normalized bundle from the exported tables; the importer cannot read Sub2API directly.
 
 Guardrails:
 
-- The importer writes a state file under `private/evidence/` and is idempotent for providers, upstream models, platform models, routes, users and wallet credits. Keep the state file for reruns.
+- The importer writes a state file under `private/evidence/` and is idempotent for providers, upstream models, platform models, routes, users and wallet credits. Reuse the same `--state` file only for reruns of this bundle against the same target. Use a separate working directory for each migration.
 - API keys are reissued per user and written to a `0600` file. Deliver them through a secure channel; do not paste them into chat.
 - A wallet adjustment of 1000 USD or more needs a second finance admin. Use `--max-adjust-usd 999` (default) to split; if the target has only one admin, split into multiple calls.
 - There is no platform wallet or platform account to pre-fund; credit users directly with wallet adjustments. Old redeem codes are not imported; re-mint them as gift code batches in the console.
@@ -269,7 +267,7 @@ Guardrails:
 
 Run all checks and record the evidence:
 
-1. `GET /ready` returns 200 and `provider_instances_active_total > 0`.
+1. `GET /ready` returns HTTP 200 with `ready: true` and `provider_instances_active_total > 0`.
 2. `GET /v1/models` lists every imported platform model.
 3. One canary `POST /v1/chat/completions` per platform model returns 200 with a non-empty content.
 4. Cross-protocol canaries: `/v1/messages` and Gemini `:generateContent` if those dialects are exposed.
@@ -282,7 +280,7 @@ If any check fails, stop. Do not cut over.
 
 ## Phase 4 — cutover and rollback
 
-1. Keep the source running and read-only.
+1. Keep the source available for rollback, with writes frozen.
 2. Change client base URLs, keys and model names during the maintenance window. Old keys do not work at the target.
 3. Watch error rate, failure classes/cooldown state, usage rows and wallet statements for one billing cycle.
 4. Rollback = switch clients back to the source. Hermes data does not need reverse migration; the source kept its history.

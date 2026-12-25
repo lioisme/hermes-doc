@@ -15,7 +15,7 @@ Hermes Router 想被当成一台小服务器来运维：一个进程、一个数
 | `GET /ready` | 真实数据库往返。数据库不可用或忙时返回 `503`。还会报告 `master_secret_source`、`master_secret_degraded`、邮件/OAuth 解密跳过与活跃提供商数。 |
 | `GET /metrics` | Prometheus 文本格式。默认仅环回；远程访问需要 token。 |
 
-容器与负载均衡检查用 `/ready`；`/health` 只用于「进程起来了吗」的告警，即使计数查询失败也保持 200。
+`/health` 仅检查存活。就绪须同时满足 `GET /ready` 成功且 JSON 中 `ready: true`；用量写入器停止时可能返回 HTTP 200 和 `ready: false`。
 
 ```bash
 curl -fsS http://127.0.0.1:2017/ready

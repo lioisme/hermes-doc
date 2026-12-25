@@ -15,7 +15,7 @@ Hermes Router는 작은 서버처럼 운영하도록 설계되었습니다. 하�
 | `GET /ready` | 실제 데이터베이스 왕복. 데이터베이스를 사용할 수 없거나 바쁘면 `503`. `master_secret_source`, `master_secret_degraded`, 메일/OAuth 복호화 건너뛰기, 활성 공급자 수도 보고합니다. |
 | `GET /metrics` | Prometheus 텍스트 형식. 기본은 루프백이며 원격 접근에는 토큰이 필요합니다. |
 
-컨테이너와 로드 밸런서 검사에는 `/ready`를 사용하세요. `/health`는 “프로세스가 살아 있나?” 알림에만 사용하며, 집계 쿼리가 실패해도 200을 유지합니다.
+`/health`는 생존 확인용입니다. 준비 상태는 `GET /ready` 성공과 JSON의 `ready: true`를 함께 확인하세요. 사용량 기록기가 멈추면 HTTP 200이어도 `ready: false`일 수 있습니다.
 
 ```bash
 curl -fsS http://127.0.0.1:2017/ready

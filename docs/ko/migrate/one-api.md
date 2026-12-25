@@ -33,17 +33,19 @@ one-api와 NewAPI는 채널, 토큰, 사용자, 할당량, 모델 비율, 교환
 
 ## 실행
 
-[NewAPI → 옵션 A](./newapi.md#option-a-normalized-bundle-importer-recommended)를 따르세요. 번들된 내보내기는 NewAPI 전용이며 항상 `"source": "newapi"`를 씁니다. 보고서에 one-api 출처를 남기려면 번들의 `source`를 고치거나 `--source one-api`를 전달하세요(라벨 전용). 임포터는 정규화 후 one-api와 NewAPI를 동일하게 취급합니다.
+[NewAPI → 옵션 A](./newapi.md#option-a-normalized-bundle-importer-recommended)
+
+제공된 내보내기는 NewAPI 전용이며 `"source": "newapi"`를 기록합니다. 번들의 `source`를 `one-api`로 지정하세요. `--source one-api`는 번들에 출처가 없을 때만 적용됩니다.
+
+[임포터](/tools/migrate.mjs)를 작업 디렉터리에 내려받으세요.
 
 ```bash
 export HERMES_ADMIN_USER=gwadm
 export HERMES_ADMIN_PASSWORD='...'
-node scripts/migrate.mjs \
+node migrate.mjs \
   --source one-api \
   --bundle ./oneapi-bundle.json \
   --target http://127.0.0.1:2017 \
-  --admin-user "$HERMES_ADMIN_USER" \
-  --admin-pass "$HERMES_ADMIN_PASSWORD" \
   --dry-run
 ```
 
@@ -51,7 +53,7 @@ node scripts/migrate.mjs \
 
 NewAPI와 같은 검사를 사용합니다:
 
-- 공급자 수가 0이 아닌 `/ready`,
+- `GET /ready` → HTTP 200, `ready: true`, `provider_instances_active_total > 0`.
 - `/v1/models`에 가져온 이름이 포함됨,
 - 채팅 카나리가 200을 반환,
 - `/api/v1/usage/logs`에 행이 있음,

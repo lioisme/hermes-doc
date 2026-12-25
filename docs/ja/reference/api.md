@@ -41,7 +41,7 @@ description: 入口エンドポイント、認証ヘッダー、エラーエン�
 | `x-goog-api-key: …` | JWT または `sk-` キー |
 | `?key=…` | Gemini 互換だが、値がアクセスログに現れうる。ヘッダーを推奨 |
 
-`sk-` キーは `/v1/*` と GatewayAuth を使う使用量/カタログルートで受け付けられます。アカウントと管理パスには JWT が必要です。すべての応答に `x-request-id` が付き、使用量と意思決定ビューを関連付けられます。
+`sk-` キーは `/v1/*`、`/v1beta/*` と GatewayAuth を使う使用量/カタログルートで受け付けられます。アカウントと管理パスには JWT が必要です。すべての応答に `x-request-id` が付き、使用量と意思決定ビューを関連付けられます。
 
 ## エラーエンベロープ
 
@@ -115,6 +115,16 @@ Gemini のストリーミング/非ストリーミングエラーはどちらも
 | `POST /api/v1/keys` | ユーザーの API キーを作成（ユーザー自身の JWT のみ）。接頭辞は既定 `sk`（`api_key_prefix`）。 |
 | `POST /api/v1/admin/backup` | 整合性のある SQLite スナップショットをダウンロード。 |
 | `GET /health`, `GET /ready`, `GET /metrics` | 運用サーフェス。 |
+
+`/health` は生存確認用です。準備完了と判定するには `GET /ready` の成功と JSON の `ready: true` の両方が必要です。使用量の書き込み処理が停止すると HTTP 200 でも `ready: false` になり得ます。
+
+## 一覧の通知（開発版、0.0.4 には未収録）
+
+- `GET /api/v1/events/{topic}`
+- `GET /api/v1/admin/events/{topic}`
+- `topic`: `calls`, `wallet`, `credentials`
+
+本人の一覧には `Authorization: Bearer <JWT>`、管理用には管理者 JWT が必要です。管理用 `credentials` のみ `instance_uid` で絞り込めます。SSE の `ready` と `change` は最小限の通知です。該当する一覧だけを再取得し、詳細は更新しません。レコード本体や推論トークンは流れません。
 
 退役した `POST /api/v1/admin/channels` パスは `405` を返します。新しい作業には `provider-instances` を使ってください。レガシーの `channels` エンドポイントは、チャネル ID の一括操作と健全性スナップショットのために残っています。
 

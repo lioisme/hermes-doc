@@ -20,17 +20,19 @@ This walkthrough starts from an empty data directory and ends with a billed `cha
 docker volume create hermes-router-data
 docker run --rm -v hermes-router-data:/data ghcr.io/lioisme/hermes-router:latest migrate
 docker run -d --name hermes-router \
-  -p 2017:2017 -v hermes-router-data:/data \
+  -p 127.0.0.1:2017:2017 -v hermes-router-data:/data \
   ghcr.io/lioisme/hermes-router:latest
 ```
 
-Open `http://127.0.0.1:2017`. The console is served from the binary; there is no separate frontend to deploy.
+Open `http://127.0.0.1:2017`. The embedded console uses the gateway origin. You can also [host hermes-web separately](./configure.md). For a binary install, run `./hermes-router migrate` before `./hermes-router` in the same directory.
 
 Check readiness when the container starts:
 
 ```bash
 curl -fsS http://127.0.0.1:2017/ready
 ```
+
+Use `/health` for liveness only. For readiness, require a successful `GET /ready` and JSON `ready: true`: a stopped usage writer can produce HTTP 200 with `ready: false`.
 
 ## 2. Register the first account
 
@@ -83,7 +85,7 @@ The wallet balance should decrease by the charged amount. If the balance was zer
 | `no_available_upstream` | No route leg or credential can serve the request: disabled credentials, process-local cooldown or capacity exhausted. |
 | `insufficient_balance` | The wallet has no available balance to cover the request estimate. |
 | `invalid_api_key` | The key is missing or unknown. A disabled key returns `api_key_disabled`. |
-| 401 on a management page | API keys work on `/v1/*` and usage/catalog routes; management needs a JWT session. |
+| 401 on a management page | API keys work on `/v1/*`, `/v1beta/*` and usage/catalog routes; management needs a JWT session. |
 
 ## Next
 

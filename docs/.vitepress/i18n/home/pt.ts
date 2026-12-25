@@ -7,7 +7,7 @@ export const pt: HomeCopy = {
   lead: 'O Hermes Router coloca uma API compatível com OpenAI à frente de 22 drivers de fornecedores incluídos (24 nomes registados: 5 próprios e 17 drivers públicos de fornecedores) — com liquidação de carteira impossível de contornar, chaves por utilizador e encaminhamento auditável. Um único binário Rust. Consola incluída.',
   ctaPrimary: 'Começar em 5 minutos',
   ctaSecondary: 'Abrir a demonstração ao vivo',
-  meta: 'v0.0.4 · AGPL-3.0-only · Linux · macOS · Windows · Android',
+  meta: 'AGPL-3.0-only · Linux · macOS · Windows · Android',
   diagram: {
     clients: ['OpenAI SDK', 'Claude Code', 'Gemini SDK', 'Codex'],
     providers: ['OpenAI', 'Anthropic', 'Gemini', 'DeepSeek', 'Moonshot', 'Custom'],
@@ -152,10 +152,10 @@ export const pt: HomeCopy = {
     title: 'Comporte-se como um servidor, não como um projeto de ciência.',
     lead: 'Um processo, um diretório de dados, uma instância suportada. Cópias de segurança, verificações de saúde e migrações são comandos, não rituais.',
     points: [
-      { title: '/health e /ready', body: 'A vivacidade é estática. A prontidão faz uma ida e volta real à base de dados.' },
+      { title: '/health e /ready', body: 'Verifique o processo com /health. Antes de aceitar tráfego, exija ready: true em /ready.' },
       { title: 'Prometheus em /metrics', body: 'Por omissão na interface de loopback; protegido por token quando exposto.' },
       { title: 'SQLite, escritor único', body: 'WAL, tempo limite de ocupação e um lease de ficheiro travam o segundo escritor.' },
-      { title: 'Migração de esquema offline', body: 'hermes-router migrate atualiza uma base de dados existente antes de servir.' },
+      { title: 'Migração de esquema offline', body: 'Execute hermes-router migrate antes do primeiro arranque e após alterações ao esquema.' },
       { title: 'Cópias de segurança com significado', body: 'A base de dados e a chave mestra são responsabilidades separadas.' },
     ],
     link: 'Operar e monitorizar',
@@ -180,10 +180,10 @@ export const pt: HomeCopy = {
   },
   migrate: {
     kicker: 'Migrar',
-    title: 'Traga as chaves, as quotas e os modelos consigo.',
+    title: 'Migre modelos e saldos. Emita novas chaves de API.',
     lead: 'Tabelas de mapeamento, um importador de ensaio e um pedido canário antes de mudar o DNS.',
     cards: [
-      { title: 'A partir do NewAPI', body: 'Canais, tokens e quota → provedores, chaves e carteiras em micro-USD. Script incluído.', link: 'Migrar a partir do NewAPI' },
+      { title: 'A partir do NewAPI', body: 'Mapeie provedores e saldos e emita novas chaves de API.', link: 'Migrar a partir do NewAPI' },
       { title: 'A partir do Sub2API', body: 'Contas de subscrição → credenciais; direitos → crédito na carteira. Limites declarados à partida.', link: 'Migrar a partir do Sub2API' },
       { title: 'A partir do one-api', body: 'Mesma linhagem que o NewAPI; reaproveite o mapeamento com uma lista mais curta.', link: 'Migrar a partir do one-api' },
     ],
@@ -193,7 +193,7 @@ export const pt: HomeCopy = {
     title: 'Um pedido em cinco minutos.',
     lead: 'Não é preciso ficheiro de configuração. A primeira conta torna-se administrador.',
     steps: [
-      { title: 'Executar', body: 'Um contentor, um volume, porta 2017.' },
+      { title: 'Executar', body: 'Execute migrate uma vez e inicie o gateway na porta 2017.' },
       { title: 'Criar a rota', body: 'Provedor → modelo upstream → modelo de plataforma → chave.' },
       { title: 'Chamar', body: 'Qualquer SDK OpenAI. O nome do modelo é o seu.' },
     ],

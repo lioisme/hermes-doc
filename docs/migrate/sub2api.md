@@ -7,7 +7,7 @@ description: Map Sub2API subscription accounts, API keys, balances and channel p
 
 Sub2API (`Wei-Shaw/sub2api`) is a different shape from NewAPI. Its **accounts** are upstream subscription credentials, its **channels** are pricing groups, and its **subscriptions** are time-boxed entitlements. Hermes has providers, credentials, platform models and a wallet — not accounts, groups or plans.
 
-The mapping below is based on the Sub2API **v0.2.27** schema in this repository’s donor copy (`third_party/donors/sub2api/backend/migrations/001_init.sql`, `003_subscription.sql`, `081_create_channels.sql`). Verify against the version you actually run.
+Check the mapping against your Sub2API version. The reference is **v0.2.27**, under `backend/migrations/`.
 
 ## What maps
 
@@ -93,17 +93,17 @@ The model row has a cache-write price, but the public create/update payload does
 
 ## Run the migration
 
-This repository has **no Sub2API exporter**. The importer consumes the normalized bundle shown in [newapi-bundle.example.json](/examples/newapi-bundle.example.json); build that JSON from the exported tables using the mapping above. `--source sub2api` only labels the evidence and report; it does not change importer behavior.
+This repository has **no Sub2API exporter**. The importer consumes the normalized bundle shown in [newapi-bundle.example.json](/examples/newapi-bundle.example.json); build that JSON from the exported tables using the mapping above. Set `"source": "sub2api"` in the bundle. `--source sub2api` is a fallback label, not a converter.
+
+Download the [importer](/tools/migrate.mjs) into the working directory.
 
 ```bash
 export HERMES_ADMIN_USER=gwadm
 export HERMES_ADMIN_PASSWORD='...'
-node scripts/migrate.mjs \
+node migrate.mjs \
   --source sub2api \
   --bundle ./sub2api-bundle.json \
   --target http://127.0.0.1:2017 \
-  --admin-user "$HERMES_ADMIN_USER" \
-  --admin-pass "$HERMES_ADMIN_PASSWORD" \
   --dry-run
 ```
 
@@ -117,7 +117,7 @@ If you prefer to see the raw requests, the core sequence is identical to [NewAPI
 
 ## Verification
 
-1. `GET /ready` shows a non-zero provider count.
+1. `GET /ready` → HTTP 200, `ready: true`, `provider_instances_active_total > 0`.
 2. `GET /v1/models` lists the platform models you imported.
 3. A canary call for each platform (Anthropic, OpenAI, Gemini) returns 200.
 4. `/api/v1/usage/logs` shows the calls; the wallet decreased.

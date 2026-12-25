@@ -13,11 +13,13 @@ O gateway fica entre os chamadores e as chaves upstream. Por isso guarda dois ti
 |---|---|---|
 | Token JWT de acesso | Consola, APIs de conta e inferência do gateway | Curto (15 minutos por omissão), assinado HS256, leva um `sid` que aponta a uma linha `user_sessions`. |
 | Token de atualização | `/api/v1/auth/refresh` | 7 dias por omissão. O refresh roda o `jti` guardado; as sessões podem ser revogadas individualmente, por logout ou `revoke-all`. |
-| Chave de API | `/v1/*` e rotas de usage/catalog do gateway (GatewayAuth) | Por utilizador; o proprietário pode revelar o valor completo mais tarde. Prefixo predefinido `sk`. |
+| Chave de API | `/v1/*`, `/v1beta/*` e rotas de usage/catalog do gateway (GatewayAuth) | Por utilizador; o proprietário pode revelar o valor completo mais tarde. Prefixo predefinido `sk`. |
 | `x-api-key` | Toda a entrada do gateway | Estilo SDK Anthropic; mesma cadeia de autenticação. |
 | `x-goog-api-key` | Toda a entrada do gateway | Estilo SDK Gemini; mesma cadeia de autenticação. |
 
 As chaves de API não conseguem gerir chaves, carteiras ou recursos de administração. As chamadas de gestão requerem um JWT.
+
+Qualquer gateway configurado pode receber tokens de sessão. Use apenas origens HTTPS de confiança da mesma implementação. Autorize as origens exatas da consola em `HERMES_ROUTER_CORS_ALLOWED_ORIGINS`, não no URL de regresso. Consulte a [configuração](../guide/configure.md) para os limites de VLESS e o alojamento separado.
 
 Um JWT é validado contra o registo do utilizador, o indicador de ativo, `token_version` e a linha `user_sessions` indicada por `sid`. Uma linha de sessão revogada ou expirada rejeita o token imediatamente. Alterar uma palavra-passe, desativar um utilizador ou revogar sessões invalida os tokens de acesso existentes no pedido seguinte.
 

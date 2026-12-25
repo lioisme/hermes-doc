@@ -15,7 +15,7 @@ O Hermes Router foi concebido para ser operado como um pequeno servidor: um proc
 | `GET /ready` | Uma ida e volta real à base de dados. `503` quando a base de dados não está disponível ou está ocupada. Reporta também `master_secret_source`, `master_secret_degraded`, saltos de desencriptação de correio/OAuth e o número de provedores ativos. |
 | `GET /metrics` | Formato de texto Prometheus. Loopback por omissão; o acesso remoto requer um token. |
 
-Use `/ready` para verificações de contentores e balanceadores de carga. Use `/health` apenas para alertas de “o processo está de pé?”; mantém 200 mesmo quando a consulta de contagem falha.
+Use `/health` apenas para verificar se o processo está ativo. Para aceitar tráfego, exija sucesso em `GET /ready` e `ready: true` no JSON. Se o processo de escrita de utilização parar, pode receber HTTP 200 com `ready: false`.
 
 ```bash
 curl -fsS http://127.0.0.1:2017/ready

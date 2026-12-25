@@ -41,7 +41,7 @@ description: 入口端点、鉴权头、错误信封，以及用于开通与迁�
 | `x-goog-api-key: …` | JWT 或 `sk-` 密钥 |
 | `?key=…` | Gemini 兼容；值可能进访问日志，优先用头 |
 
-`sk-` 密钥可用于 `/v1/*`，以及使用 GatewayAuth 的用量/目录路由；账户与管理路径需要 JWT。每个响应都带 `x-request-id`，用量与决策视图可按它关联。
+`sk-` 密钥可用于 `/v1/*`、`/v1beta/*`，以及使用 GatewayAuth 的用量/目录路由；账户与管理路径需要 JWT。每个响应都带 `x-request-id`，用量与决策视图可按它关联。
 
 ## 错误信封
 
@@ -115,6 +115,16 @@ Gemini 的流式与非流式错误都使用 Google RPC 信封；客户端可按 
 | `POST /api/v1/keys` | 创建用户 API 密钥（仅用户本人 JWT）。前缀默认 `sk`（`api_key_prefix`）。 |
 | `POST /api/v1/admin/backup` | 下载一致的 SQLite 快照。 |
 | `GET /health`、`GET /ready`、`GET /metrics` | 运维面。 |
+
+`/health` 仅检查存活。就绪须同时满足 `GET /ready` 成功且 JSON 中 `ready: true`；用量写入器停止时可能返回 HTTP 200 和 `ready: false`。
+
+## 列表通知（开发版，非 0.0.4）
+
+- `GET /api/v1/events/{topic}`
+- `GET /api/v1/admin/events/{topic}`
+- `topic`: `calls`, `wallet`, `credentials`
+
+个人列表用 `Authorization: Bearer <JWT>`，管理列表须管理员 JWT。仅管理端 `credentials` 流可选 `instance_uid` 过滤。SSE 的 `ready` 和 `change` 只发最小通知；按需重取对应列表，不刷新详情，也不传完整记录或推理内容。
 
 已退役的 `POST /api/v1/admin/channels` 返回 `405`。新工作用 `provider-instances`；旧的 `channels` 端点只保留给按 channel ID 的批量操作与健康快照。
 

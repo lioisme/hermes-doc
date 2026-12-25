@@ -20,17 +20,19 @@ description: 用 Docker 启动 Hermes Router，注册首个管理员，添加提
 docker volume create hermes-router-data
 docker run --rm -v hermes-router-data:/data ghcr.io/lioisme/hermes-router:latest migrate
 docker run -d --name hermes-router \
-  -p 2017:2017 -v hermes-router-data:/data \
+  -p 127.0.0.1:2017:2017 -v hermes-router-data:/data \
   ghcr.io/lioisme/hermes-router:latest
 ```
 
-打开 `http://127.0.0.1:2017`。控制台由二进制直接提供，不需要单独部署前端。
+打开 `http://127.0.0.1:2017`。内嵌控制台默认同源，也可[独立部署 hermes-web](./configure.md)。若使用二进制，先执行 `./hermes-router migrate`，再在同一目录启动 `./hermes-router`。
 
 启动后检查就绪状态：
 
 ```bash
 curl -fsS http://127.0.0.1:2017/ready
 ```
+
+`/health` 仅检查存活。就绪须同时满足 `GET /ready` 成功且 JSON 中 `ready: true`；用量写入器停止时可能返回 HTTP 200 和 `ready: false`。
 
 ## 2. 注册第一个账号
 
@@ -83,7 +85,7 @@ curl http://127.0.0.1:2017/v1/chat/completions \
 | `no_available_upstream` | 没有分流腿或凭证能服务请求：凭证停用、进程内冷却或容量耗尽。 |
 | `insufficient_balance` | 钱包余额不足以覆盖请求预估。 |
 | `invalid_api_key` | 密钥缺失或未知。被停用的密钥返回 `api_key_disabled`。 |
-| 管理页返回 401 | API 密钥可用于 `/v1/*` 与用量/目录路由；管理面需要 JWT 会话。 |
+| 管理页返回 401 | API 密钥可用于 `/v1/*`、`/v1beta/*` 与用量/目录路由；管理面需要 JWT 会话。 |
 
 ## 下一步
 

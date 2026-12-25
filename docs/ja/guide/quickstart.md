@@ -20,17 +20,19 @@ description: Docker で Hermes Router を起動し、最初の管理者を作成
 docker volume create hermes-router-data
 docker run --rm -v hermes-router-data:/data ghcr.io/lioisme/hermes-router:latest migrate
 docker run -d --name hermes-router \
-  -p 2017:2017 -v hermes-router-data:/data \
+  -p 127.0.0.1:2017:2017 -v hermes-router-data:/data \
   ghcr.io/lioisme/hermes-router:latest
 ```
 
-`http://127.0.0.1:2017` を開きます。コンソールはバイナリから配信されます。別途デプロイするフロントエンドはありません。
+`http://127.0.0.1:2017` を開きます。内蔵コンソールは同一オリジンです。[hermes-web の別ホスト配信](./configure.md)も可能です。バイナリでは同じディレクトリで `./hermes-router migrate` を実行してから `./hermes-router` を起動します。
 
 コンテナ起動時にレディネスを確認します。
 
 ```bash
 curl -fsS http://127.0.0.1:2017/ready
 ```
+
+`/health` は生存確認用です。準備完了と判定するには `GET /ready` の成功と JSON の `ready: true` の両方が必要です。使用量の書き込み処理が停止すると HTTP 200 でも `ready: false` になり得ます。
 
 ## 2. 最初のアカウントを登録する
 
@@ -83,7 +85,7 @@ curl http://127.0.0.1:2017/v1/chat/completions \
 | `no_available_upstream` | ルートレッグまたは認証情報がリクエストを処理できない：無効な認証情報、プロセス内クールダウン、容量枯渇。 |
 | `insufficient_balance` | 見積もりをカバーする利用可能残高がウォレットにない。 |
 | `invalid_api_key` | キーがないか不明です。無効化されたキーは `api_key_disabled` を返します。 |
-| 管理ページで 401 | API キーは `/v1/*` と使用量/カタログルートで受け付けられます。管理面には JWT セッションが必要です。 |
+| 管理ページで 401 | API キーは `/v1/*`、`/v1beta/*` と使用量/カタログルートで受け付けられます。管理面には JWT セッションが必要です。 |
 
 ## 次に読む
 

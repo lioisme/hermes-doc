@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 import { useData, withBase } from 'vitepress'
 import { SITE } from '../../data/site'
 import { PUBLIC_SHOTS, type Shot } from '../../data/shots'
@@ -10,6 +10,7 @@ const props = withDefaults(
 )
 
 const { isDark } = useData()
+const galleryId = useId()
 const active = ref(0)
 const current = computed(() => props.shots[active.value] || props.shots[0])
 const currentSrc = computed(() => withBase(isDark.value && current.value.dark ? current.value.dark : current.value.src))
@@ -22,8 +23,11 @@ watch(
 )
 
 function onKey(event: KeyboardEvent) {
-  if (event.key === 'ArrowRight') active.value = (active.value + 1) % props.tabs.length
-  if (event.key === 'ArrowLeft') active.value = (active.value - 1 + props.tabs.length) % props.tabs.length
+  if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return
+  event.preventDefault()
+  const step = event.key === 'ArrowRight' ? 1 : -1
+  active.value = (active.value + step + props.tabs.length) % props.tabs.length
+  document.getElementById(`${galleryId}-tab-${active.value}`)?.focus()
 }
 </script>
 
@@ -32,12 +36,12 @@ function onKey(event: KeyboardEvent) {
     <div class="hr-gallery__tabs" role="tablist" aria-label="Screenshots" @keydown="onKey">
       <button
         v-for="(tab, i) in tabs"
-        :id="`hr-shot-tab-${i}`"
+        :id="`${galleryId}-tab-${i}`"
         :key="tab"
         type="button"
         role="tab"
         :aria-selected="active === i"
-        :aria-controls="`hr-shot-panel-${i}`"
+        :aria-controls="`${galleryId}-panel`"
         :tabindex="active === i ? 0 : -1"
         :class="{ 'is-active': active === i }"
         @click="active = i"
@@ -47,10 +51,10 @@ function onKey(event: KeyboardEvent) {
     </div>
 
     <div
-      :id="`hr-shot-panel-${active}`"
+      :id="`${galleryId}-panel`"
       class="hr-gallery__panel"
       role="tabpanel"
-      :aria-labelledby="`hr-shot-tab-${active}`"
+      :aria-labelledby="`${galleryId}-tab-${active}`"
     >
       <div class="hr-gallery__frame">
         <div class="hr-gallery__chrome">

@@ -7,7 +7,7 @@ description: Sub2API のサブスクリプションアカウント、API キー�
 
 Sub2API（`Wei-Shaw/sub2api`）は NewAPI と形が異なります。その**アカウント**は上流のサブスクリプション認証情報、**チャネル**は価格グループ、**サブスクリプション**は期間限定の権利です。Hermes にはプロバイダー、認証情報、プラットフォームモデル、ウォレットがあり、アカウント、グループ、プランはありません。
 
-以下のマッピングは、このリポジトリのドナーコピー（`third_party/donors/sub2api/backend/migrations/001_init.sql`、`003_subscription.sql`、`081_create_channels.sql`）にある Sub2API **v0.2.27** のスキーマに基づいています。実際に実行しているバージョンで確認してください。
+Sub2API **v0.2.27** の `backend/migrations/` を参照しています。実際のバージョンと照合してください。
 
 ## マッピングされるもの
 
@@ -93,17 +93,17 @@ cache_price  = cache_read_price_per_token × 1,000,000
 
 ## 移行を実行する
 
-このリポジトリに **Sub2API エクスポーターはありません**。インポーターは [newapi-bundle.example.json](/examples/newapi-bundle.example.json) の形の正規化バンドルだけを読みます。上のマッピングに従い、エクスポートした表からその JSON を構築してください。`--source sub2api` は証跡とレポートのラベルで、インポーターの挙動を変えません。
+このリポジトリに **Sub2API エクスポーターはありません**。インポーターは [newapi-bundle.example.json](/examples/newapi-bundle.example.json) の形の正規化バンドルだけを読みます。上のマッピングに従い、エクスポートした表からその JSON を構築してください。バンドルに `"source": "sub2api"` を設定します。`--source sub2api` は予備のラベルで、変換は行いません。
+
+[インポーター](/tools/migrate.mjs)を作業ディレクトリにダウンロードします。
 
 ```bash
 export HERMES_ADMIN_USER=gwadm
 export HERMES_ADMIN_PASSWORD='...'
-node scripts/migrate.mjs \
+node migrate.mjs \
   --source sub2api \
   --bundle ./sub2api-bundle.json \
   --target http://127.0.0.1:2017 \
-  --admin-user "$HERMES_ADMIN_USER" \
-  --admin-pass "$HERMES_ADMIN_PASSWORD" \
   --dry-run
 ```
 
@@ -115,7 +115,7 @@ node scripts/migrate.mjs \
 
 ## 検証
 
-1. `GET /ready` がゼロでないプロバイダー数を示す。
+1. `GET /ready` → HTTP 200, `ready: true`, `provider_instances_active_total > 0`.
 2. `GET /v1/models` がインポートしたプラットフォームモデルを一覧する。
 3. 各プラットフォーム（Anthropic、OpenAI、Gemini）のカナリア呼び出しが 200 を返す。
 4. `/api/v1/usage/logs` に呼び出しが表示され、ウォレットが減少する。

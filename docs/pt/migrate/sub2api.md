@@ -7,7 +7,7 @@ description: Mapeie contas de subscrição, chaves, saldos e preços de canal do
 
 O Sub2API (`Wei-Shaw/sub2api`) tem uma forma diferente do NewAPI. As suas **contas** são credenciais de subscrição upstream, os seus **canais** são grupos de preços e as suas **subscrições** são direitos limitados no tempo. O Hermes tem provedores, credenciais, modelos de plataforma e uma carteira — não contas, grupos ou planos.
 
-O mapeamento abaixo baseia-se no esquema do Sub2API **v0.2.27** na cópia doadora deste repositório (`third_party/donors/sub2api/backend/migrations/001_init.sql`, `003_subscription.sql`, `081_create_channels.sql`). Verifique contra a versão que executa realmente.
+O mapeamento usa `backend/migrations/` do Sub2API **v0.2.27** como referência. Verifique a versão instalada.
 
 ## O que é mapeado
 
@@ -93,17 +93,17 @@ A linha do modelo tem preço de escrita de cache, mas o payload público de cria
 
 ## Executar a migração
 
-Este repositório **não tem exportador Sub2API**. O importador consome apenas o bundle normalizado mostrado em [newapi-bundle.example.json](/examples/newapi-bundle.example.json); construa esse JSON a partir das tabelas exportadas usando o mapeamento acima. `--source sub2api` apenas rotula a evidência e o relatório; não altera o comportamento do importador.
+Este repositório **não tem exportador Sub2API**. O importador consome apenas o bundle normalizado mostrado em [newapi-bundle.example.json](/examples/newapi-bundle.example.json); construa esse JSON a partir das tabelas exportadas usando o mapeamento acima. Defina `"source": "sub2api"` no bundle. `--source sub2api` é um rótulo alternativo, não um conversor.
+
+Descarregue o [importador](/tools/migrate.mjs) para o diretório de trabalho.
 
 ```bash
 export HERMES_ADMIN_USER=gwadm
 export HERMES_ADMIN_PASSWORD='...'
-node scripts/migrate.mjs \
+node migrate.mjs \
   --source sub2api \
   --bundle ./sub2api-bundle.json \
   --target http://127.0.0.1:2017 \
-  --admin-user "$HERMES_ADMIN_USER" \
-  --admin-pass "$HERMES_ADMIN_PASSWORD" \
   --dry-run
 ```
 
@@ -115,7 +115,7 @@ Se preferir ver os pedidos em bruto, a sequência principal é idêntica à [sec
 
 ## Verificação
 
-1. `GET /ready` mostra uma contagem de provedores diferente de zero.
+1. `GET /ready` → HTTP 200, `ready: true`, `provider_instances_active_total > 0`.
 2. `GET /v1/models` lista os modelos de plataforma que importou.
 3. Uma chamada canário para cada plataforma (Anthropic, OpenAI, Gemini) devolve 200.
 4. `/api/v1/usage/logs` mostra as chamadas; a carteira diminuiu.

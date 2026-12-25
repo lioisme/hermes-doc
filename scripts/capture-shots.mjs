@@ -1,113 +1,62 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import os from 'node:os'
 import { chromium } from 'playwright-core'
+import { ROOT, findChrome } from './lib/site.mjs'
 
-const root = path.resolve(import.meta.dirname, '..')
-const rawDir = path.join(root, 'private', 'shots-raw')
-const outDir = path.join(root, 'docs', 'public', 'shots')
-const evidenceDir = path.join(root, 'private', 'evidence')
-const assetsDir = path.resolve(root, '..', '..', 'rust', 'hermes-router', 'docs', 'assets')
 const demo = 'https://tokenrs.cc.cd'
-
-const routes = [
-  { name: 'landing', url: '/', expect: 'Tokenrs' },
-  { name: 'models', url: '/models', expect: '模型目录' },
-  { name: 'rankings', url: '/rankings', expect: '市场观测' },
-  { name: 'ecosystem', url: '/ecosystem', expect: '生态图鉴' },
-]
-
-function findChrome() {
-  if (process.env.CHROME_PATH && fs.existsSync(process.env.CHROME_PATH)) return process.env.CHROME_PATH
-  const base = path.join(os.homedir(), 'Library', 'Caches', 'ms-playwright')
-  if (!fs.existsSync(base)) return null
-  const stack = [base]
-  while (stack.length) {
-    const dir = stack.pop()
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      const full = path.join(dir, entry.name)
-      if (entry.isDirectory()) stack.push(full)
-      else if (['Google Chrome for Testing', 'Chromium', 'chrome'].includes(entry.name)) return full
+const assetsDir = path.resolve(ROOT, '..', 'hermes-router', 'docs', 'assets')
+const routes = { landing: '/', models: '/models', rankings: '/rankings', ecosystem: '/ecosystem' }
+const live = process.argv.includes('--live')
+const executablePath = live && findChrome()
+if (live) {
+  if (!executablePath) throw new Error('Chromium is required for --live')
+  fs.accessSync(executablePath, fs.constants.X_OK)
+} else {
+  for (const name of Object.keys(routes)) {
+    const file = path.join(assetsDir, `${name}.png`)
+    if (!fs.statSync(file, { throwIfNoEntry: false })?.isFile()) {
+      throw new Error(`incomplete local screenshot set: missing ${file}; no images changed`)
     }
-  }
-  return null
-}
-
-function fallback(reason, report) {
-  const map = { landing: 'landing.png', models: 'models.png', rankings: 'rankings.png', ecosystem: 'ecosystem.png' }
-  for (const route of routes) {
-    const src = path.join(assetsDir, map[route.name])
-    const dst = path.join(outDir, map[route.name])
-    if (fs.existsSync(src)) {
-      fs.copyFileSync(src, dst)
-      report.items.push({ name: route.name, source: 'docs/assets fallback', dst, reason })
-    }
+    fs.accessSync(file, fs.constants.R_OK)
   }
 }
 
-async function main() {
-  fs.mkdirSync(rawDir, { recursive: true })
-  fs.mkdirSync(outDir, { recursive: true })
-  fs.mkdirSync(evidenceDir, { recursive: true })
-
-  const report = { demo, capturedAt: new Date().toISOString(), executable: null, items: [], errors: [] }
-  const exe = findChrome()
-  if (!exe) {
-    report.errors.push('no Chromium executable found')
-    fallback('no chromium', report)
-    writeReport(report)
-    return
-  }
-  report.executable = exe
-
-  const browser = await chromium.launch({ executablePath: exe, headless: true })
-  for (const route of routes) {
-    const ctx = await browser.newContext({
-      viewport: { width: 1440, height: 1000 },
-      deviceScaleFactor: 1,
-      colorScheme: 'light',
-      reducedMotion: 'reduce',
-      locale: 'en-US',
-    })
-    const page = await ctx.newPage()
-    const url = demo + route.url
-    try {
-      await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 45000 })
-      await page.waitForFunction(() => document.body && document.body.innerText.length > 300, { timeout: 45000 })
-      await page.waitForTimeout(1800)
-      const title = await page.title()
-      const text = await page.evaluate(() => document.body.innerText.slice(0, 200))
-      const raw = path.join(rawDir, `prod-${route.name}.png`)
-      await page.screenshot({ path: raw, fullPage: false })
-      const dst = path.join(outDir, `${route.name}.png`)
-      fs.copyFileSync(raw, dst)
-      const size = fs.statSync(dst).size
-      report.items.push({ name: route.name, url, title, text: text.replace(/\s+/g, ' ').slice(0, 120), dst, size, source: 'live' })
-      console.log(`ok ${route.name} title="${title}" bytes=${size}`)
-      if (!title.toLowerCase().includes('tokenrs') && !text.includes('Tokenrs')) {
-        report.errors.push(`${route.name}: no Tokenrs marker`)
+const parent = path.join(ROOT, 'private', 'shots-raw')
+fs.mkdirSync(parent, { recursive: true })
+const workDir = fs.mkdtempSync(path.join(parent, 'capture-'))
+const report = { startedAt: new Date().toISOString(), source: live ? demo : assetsDir, items: [], errors: [] }
+let browser
+try {
+  if (live) browser = await chromium.launch({ executablePath, headless: true })
+  for (const [name, route] of Object.entries(routes)) {
+    const file = `${name}.png`
+    const dst = path.join(workDir, file)
+    if (live) {
+      const page = await browser.newPage({
+        viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1,
+        colorScheme: 'light', reducedMotion: 'reduce', locale: 'en-US',
+      })
+      try {
+        const response = await page.goto(demo + route, { waitUntil: 'domcontentloaded', timeout: 45000 })
+        if (!response?.ok() || page.url() !== demo + route) throw new Error(`unexpected response for ${route}`)
+        await page.waitForFunction(() => document.body?.innerText.length > 300, null, { timeout: 45000 })
+        if (!/tokenrs/i.test(`${await page.title()} ${await page.locator('body').innerText()}`)) {
+          throw new Error(`missing Tokenrs marker on ${route}`)
+        }
+        await page.screenshot({ path: dst, fullPage: false })
+      } finally {
+        await page.close()
       }
-    } catch (error) {
-      report.errors.push(`${route.name}: ${error.message}`)
-      console.log(`fail ${route.name}: ${error.message}`)
-    } finally {
-      await ctx.close()
+    } else {
+      fs.copyFileSync(path.join(assetsDir, file), dst)
     }
+    report.items.push({ route, file, bytes: fs.statSync(dst).size })
   }
-  await browser.close()
-
-  if (report.items.length < routes.length) fallback(report.errors.join('; '), report)
-  writeReport(report)
-  if (report.errors.length) process.exitCode = 2
+} catch (error) {
+  report.errors.push(error.message)
+  throw error
+} finally {
+  await browser?.close()
+  fs.writeFileSync(path.join(workDir, 'report.json'), JSON.stringify(report, null, 2), { mode: 0o600 })
+  console.log(`Review images and provenance before publishing: ${workDir}`)
 }
-
-function writeReport(report) {
-  const file = path.join(evidenceDir, `screenshots-${new Date().toISOString().slice(0, 10)}.json`)
-  fs.writeFileSync(file, JSON.stringify(report, null, 2))
-  console.log(`report: ${file}`)
-}
-
-main().catch((error) => {
-  console.error(error)
-  process.exit(1)
-})

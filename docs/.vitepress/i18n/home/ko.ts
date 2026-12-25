@@ -7,7 +7,7 @@ export const ko: HomeCopy = {
   lead: 'Hermes Router는 22개의 번들 공급자 드라이버(등록 이름 24개: 자체 5개 + 공개 벤더 17개) 앞에 OpenAI 호환 API 하나를 세웁니다. 우회할 수 없는 지갑 정산, 사용자별 키, 감사 가능한 라우팅을 갖췄습니다. 단일 Rust 바이너리이며 콘솔도 포함됩니다.',
   ctaPrimary: '5분 만에 시작하기',
   ctaSecondary: '라이브 데모 열기',
-  meta: 'v0.0.4 · AGPL-3.0-only · Linux · macOS · Windows · Android',
+  meta: 'AGPL-3.0-only · Linux · macOS · Windows · Android',
   diagram: {
     clients: ['OpenAI SDK', 'Claude Code', 'Gemini SDK', 'Codex'],
     providers: ['OpenAI', 'Anthropic', 'Gemini', 'DeepSeek', 'Moonshot', 'Custom'],
@@ -152,10 +152,10 @@ export const ko: HomeCopy = {
     title: '과학 실험이 아니라 서버처럼.',
     lead: '하나의 프로세스, 하나의 데이터 디렉터리, 하나의 지원 인스턴스. 백업, 상태 확인, 마이그레이션은 의식이 아니라 명령입니다.',
     points: [
-      { title: '/health와 /ready', body: '라이브니스는 정적입니다. 레디니스는 실제 데이터베이스 왕복을 수행합니다.' },
+      { title: '/health와 /ready', body: '/health는 생존 확인용입니다. 트래픽을 받기 전에 /ready의 ready: true를 확인하세요.' },
       { title: '/metrics의 Prometheus', body: '기본은 루프백. 외부에 노출할 때는 토큰으로 보호합니다.' },
       { title: 'SQLite, 단일 쓰기자', body: 'WAL, busy timeout, 파일 임대로 두 번째 쓰기자를 막습니다.' },
-      { title: '오프라인 스키마 마이그레이션', body: 'hermes-router migrate가 서비스 전에 기존 데이터베이스를 업그레이드합니다.' },
+      { title: '오프라인 스키마 마이그레이션', body: '첫 시작 전과 스키마 변경 후에 hermes-router migrate를 실행합니다.' },
       { title: '의미 있는 백업', body: '데이터베이스와 마스터 키는 별개의 책임입니다.' },
     ],
     link: '운영과 모니터링',
@@ -180,10 +180,10 @@ export const ko: HomeCopy = {
   },
   migrate: {
     kicker: '마이그레이션',
-    title: '키, 할당량, 모델을 함께 가져오세요.',
+    title: '모델과 잔액을 옮기고 API 키는 새로 발급하세요.',
     lead: '매핑 표, 드라이런 임포터, DNS를 바꾸기 전의 카나리 요청.',
     cards: [
-      { title: 'NewAPI에서', body: '채널, 토큰, 할당량 → 공급자, 키, micro-USD 지갑. 스크립트 포함.', link: 'NewAPI에서 마이그레이션' },
+      { title: 'NewAPI에서', body: '공급자와 지갑 잔액을 매핑한 후 새 API 키를 발급합니다.', link: 'NewAPI에서 마이그레이션' },
       { title: 'Sub2API에서', body: '구독 계정 → 자격 증명. 권리 → 지갑 크레딧. 한계는 미리 밝힙니다.', link: 'Sub2API에서 마이그레이션' },
       { title: 'one-api에서', body: 'NewAPI와 같은 계보. 더 짧은 체크리스트로 매핑을 재사용합니다.', link: 'one-api에서 마이그레이션' },
     ],
@@ -193,7 +193,7 @@ export const ko: HomeCopy = {
     title: '5분 안에 요청 하나.',
     lead: '설정 파일이 필요 없습니다. 첫 계정이 관리자가 됩니다.',
     steps: [
-      { title: '실행', body: '컨테이너 하나, 볼륨 하나, 포트 2017.' },
+      { title: '실행', body: 'migrate로 초기화한 후 2017 포트에서 시작합니다.' },
       { title: '라우트 만들기', body: '공급자 → 업스트림 모델 → 플랫폼 모델 → 키.' },
       { title: '호출', body: '아무 OpenAI SDK나 됩니다. 모델 이름은 직접 정합니다.' },
     ],

@@ -221,7 +221,6 @@ async function ensureProvider(token, p, existing) {
 
 async function ensureCredential(token, p, pi) {
   const slug = p.slug || p.id
-  if (!pi) return
   for (const credential of p.credentials || []) {
     const label = credential.label || `migrated-${slug}`
     const key = credential.apiKey || credential.key
@@ -250,7 +249,6 @@ async function ensureCredential(token, p, pi) {
 
 async function ensureModels(token, p, pi) {
   const slug = p.slug || p.id
-  if (!pi) return
   for (const model of p.models || []) {
     const vendor = typeof model === 'string' ? model : model.vendorModelId || model.vendor_model_id
     if (!vendor) continue
@@ -273,6 +271,7 @@ async function ensureModels(token, p, pi) {
       throw new Error(`upstream model ${stateKey}: ${res.status} ${res.text.slice(0, 200)}`)
     }
   }
+  if (dryRun) return
   const list = await apiList(`/api/v1/admin/provider-instances/${pi.id}/models?page=1&page_size=500`, token, ['instance_models'])
   for (const row of list.items) {
     if (row?.vendor_model_id && row?.id) state.modelUids[`${slug}:${row.vendor_model_id}`] = row.id

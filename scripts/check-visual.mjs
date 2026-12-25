@@ -3,11 +3,11 @@ import path from 'node:path'
 import { chromium } from 'playwright-core'
 import { ROOT, findChrome, serveDist } from './lib/site.mjs'
 
-const outDir = path.join(ROOT, 'private', 'shots-raw')
-fs.mkdirSync(outDir, { recursive: true })
-
 const server = await serveDist(0)
 const browser = await chromium.launch({ executablePath: findChrome(), headless: true })
+const parent = path.join(ROOT, 'private', 'shots-raw')
+fs.mkdirSync(parent, { recursive: true })
+const outDir = fs.mkdtempSync(path.join(parent, 'visual-'))
 const errors = []
 
 const routes = ['/', '/zh/', '/ja/', '/ko/', '/pt/', '/guide/quickstart.html', '/migrate/newapi.html', '/reference/drivers.html']

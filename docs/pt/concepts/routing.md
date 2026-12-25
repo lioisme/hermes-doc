@@ -7,6 +7,8 @@ description: Modelos de plataforma, modelos upstream, pernas de rota, duas polí
 
 O encaminhamento responde a uma pergunta: dado um modelo de plataforma e um pedido, qual chamada upstream deve ser tentada primeiro e o que acontece quando falha?
 
+A consola em desenvolvimento organiza a gestão de encaminhamento em seis separadores em `/console/routing`. Continuam a existir apenas duas políticas de encaminhamento.
+
 ## A cadeia
 
 ```text
@@ -59,7 +61,7 @@ Dentro do provedor da perna escolhida, a política de credenciais decide qual cr
 - **A disponibilidade durável é um interruptor.** Credenciais e provedores têm estado ativo/inativo. Credenciais inativas são ignoradas; um provedor com linhas mas todas inativas falha fechado com `credential_unavailable` e nunca é tratado como anónimo.
 - **Não há tabela de saúde persistida.** Uma tentativa falhada é classificada no pedido atual e avança para o candidato seguinte quando a responsabilidade o permite. Falhas classificadas alimentam estado de cooldown local ao processo e limitado, limpo no reinício e reiniciável pelo administrador.
 - **A responsabilidade decide o rematch.** Responsabilidade do utilizador (comprimento de contexto, max tokens, política de conteúdo, parâmetro/recurso/raciocínio não suportado, 413/415) e do gateway (construção/unsupported do driver, admissão/configuração) terminam sem rematch. Responsabilidade upstream (401/402/403/408/429, 5xx, transporte, parsing, envelope, capacidade/modelo indisponível) pode fazer rematch.
-- **A capacidade é transitória.** Falhas de capacidade gravam um marcador de ocupado com TTL curto (`capacity_busy_ttl_secs`, padrão 30 s, `0` desativa) e alimentam a janela de erro do canal; nunca abrem um circuit breaker do canal nem retiram uma associação de rota. Pedidos ficam `queued` apenas enquanto esperam capacidade.
+- **A capacidade é transitória.** Falhas de capacidade gravam um marcador de ocupado com TTL curto (`capacity_busy_ttl_secs`, padrão 30 s, `0` desativa) e não entram no cálculo da taxa de erros do canal; nunca abrem um circuit breaker do canal nem retiram uma associação de rota. Pedidos ficam `queued` apenas enquanto esperam capacidade.
 - **Bloqueios de conta são linhas explícitas.** Um `429` de quota esgotada pode bloquear a janela de conta `(channel_id, account_key)` com prazo opcional; contas bloqueadas falham fechado. O administrador pode reiniciar a janela.
 - **Orçamentos e prazos.** Orçamentos de retry, tentativas e tempo total são limitados (`upstream_attempt_cap`, `rematch_max_attempts`, `retry_same_leg_max`, `retry_total_time_budget_ms`). Mudar de perna não dorme e pedidos em streaming não fazem failover após o primeiro byte.
 - **Erros sobem com honestidade.** Quota e capacidade esgotadas respondem HTTP `429` com `Retry-After` (valor upstream ou padrões 60 s / 5 s); falha upstream responde `502`; base de dados ocupada/indisponível responde `503`. O esgotamento de candidatos devolve o último erro classificado.

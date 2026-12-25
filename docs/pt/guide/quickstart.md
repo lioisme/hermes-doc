@@ -20,17 +20,19 @@ Este percurso começa num diretório de dados vazio e termina com uma chamada `c
 docker volume create hermes-router-data
 docker run --rm -v hermes-router-data:/data ghcr.io/lioisme/hermes-router:latest migrate
 docker run -d --name hermes-router \
-  -p 2017:2017 -v hermes-router-data:/data \
+  -p 127.0.0.1:2017:2017 -v hermes-router-data:/data \
   ghcr.io/lioisme/hermes-router:latest
 ```
 
-Abra `http://127.0.0.1:2017`. A consola é servida a partir do binário; não há frontend separado para implementar.
+Abra `http://127.0.0.1:2017`. A consola integrada usa a mesma origem. Também pode [alojar o hermes-web em separado](./configure.md). Com o binário, execute `./hermes-router migrate` antes de `./hermes-router` no mesmo diretório.
 
 Verifique a prontidão quando o contentor arranca:
 
 ```bash
 curl -fsS http://127.0.0.1:2017/ready
 ```
+
+Use `/health` apenas para verificar se o processo está ativo. Para aceitar tráfego, exija sucesso em `GET /ready` e `ready: true` no JSON. Se o processo de escrita de utilização parar, pode receber HTTP 200 com `ready: false`.
 
 ## 2. Registar a primeira conta
 
@@ -83,7 +85,7 @@ O saldo da carteira deve diminuir pelo montante cobrado. Se o saldo fosse zero, 
 | `no_available_upstream` | Nenhuma perna de rota ou credencial consegue servir o pedido: credenciais desativadas, cooldown local ao processo ou capacidade esgotada. |
 | `insufficient_balance` | A carteira não tem saldo disponível para cobrir a estimativa do pedido. |
 | `invalid_api_key` | A chave está ausente ou é desconhecida. Uma chave desativada devolve `api_key_disabled`. |
-| 401 numa página de gestão | As chaves de API funcionam em `/v1/*` e rotas de utilização/catálogo; a gestão precisa de uma sessão JWT. |
+| 401 numa página de gestão | As chaves de API funcionam em `/v1/*`, `/v1beta/*` e rotas de utilização/catálogo; a gestão precisa de uma sessão JWT. |
 
 ## Seguinte
 

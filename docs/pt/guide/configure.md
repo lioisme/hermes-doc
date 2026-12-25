@@ -31,6 +31,20 @@ O ficheiro de configuração é JSON com `jwt_secret` e `channel_secret` opciona
 ./hermes-router --db /data/hermes-router.db --bind 127.0.0.1 --port 2017
 ```
 
+## Consola em separado
+
+Na consola integrada, não defina `VITE_API_BASE_URL`: usa a mesma origem. Ao compilar a versão estática **0.0.4**, indique uma única origem do gateway, por exemplo `https://api.example.com`. No gateway:
+
+```dotenv
+HERMES_ROUTER_PUBLIC_BASE_URL=https://api.example.com
+HERMES_ROUTER_CONSOLE_BASE_URL=https://console.example.com
+HERMES_ROUTER_CORS_ALLOWED_ORIGINS=https://console.example.com,https://ops.example.com
+```
+
+O CORS exige correspondência exata das origens da consola (esquema, anfitrião e porta), separadas por vírgulas, sem caminhos nem curingas. O preflight é válido por 600 s. `HERMES_ROUTER_CONSOLE_BASE_URL` define o destino de regresso do navegador após OAuth e pagamento; não ativa o CORS.
+
+**Apenas em desenvolvimento:** `VITE_API_BASE_URL` aceita uma lista ordenada de origens de confiança da mesma implementação, separadas por vírgulas. A consola consulta `/ready` anonimamente e escolhe a primeira resposta bem-sucedida com `ready: true` no JSON. O utilizador não pode alterar o endereço. Em caso de falha só se repetem leituras seguras, nunca escritas.
+
 ## Variáveis de ambiente
 
 Estas são as chaves importantes para uma implementação normal. A lista completa, com comentários, está no `.env.example` do repositório.
@@ -93,7 +107,7 @@ Não trate este diretório como uma cache. Eliminá-lo remove os utilizadores, a
 Uma instância de provedor pode ter um proxy de saída em `config.proxy_url`. Nunca é guardado em `config`: é selado em `provider_instances.proxy_url_cipher` (AAD ligado ao id da linha) e exposto apenas como `proxy_url_hint` (`scheme://host:port`) mais `has_proxy_url`. `GET /api/v1/admin/provider-instances/{id}/proxy-url/reveal` devolve o texto simples e regista um evento de auditoria. O driver tem de declarar `egress_proxy_allowed`.
 
 - `http://`, `https://`, `socks5://`, `socks5h://` são passados à pilha HTTP do driver.
-- Links `vless://` (REALITY e Vision suportados; partilha de chave híbrida `X25519MLKEM768`) são terminados por uma ponte SOCKS5 loopback em processo que arranca preguiçosamente na primeira utilização.
+- `vless://` usa uma ponte SOCKS5 local iniciada no processo no primeiro uso para destinos TCP. Transportes: RAW/TCP ou WebSocket (`ws`); segurança: `none`, `tls` ou `reality`. REALITY exige `sni` e `pbk` (`sid` opcional); `pqv` não é suportado. Vision (`xtls-rprx-vision` ou `xtls-rprx-vision-udp443`) exige RAW/TCP com TLS 1.3 ou REALITY, nunca WebSocket. O sufixo não ativa UDP.
 - Valores inválidos ou não suportados falham fechados com `proxy_misconfigured` ou `proxy_unsupported`; o gateway nunca liga diretamente em silêncio.
 
 ## Saúde e observabilidade
@@ -104,6 +118,8 @@ Uma instância de provedor pode ter um proxy de saída em `config.proxy_url`. Nu
 | `GET /ready` | nenhuma | Ida e volta real à base de dados; `503` quando a base de dados não está disponível ou está ocupada. Reporta também a degradação do segredo mestra. |
 | `GET /metrics` | loopback ou token | Formato de texto Prometheus. |
 | `GET /api/v1/public/config` | nenhuma | Interruptores de funcionalidades públicos. |
+
+Use `/health` apenas para verificar se o processo está ativo. Para aceitar tráfego, exija sucesso em `GET /ready` e `ready: true` no JSON. Se a escrita de utilização parar, pode receber HTTP 200 com `ready: false`.
 
 A prontidão é o endpoint a colocar numa verificação de contentor ou de balanceador de carga. A vivacidade continua a devolver 200 mesmo quando a consulta de provedores falha, para que um soluço da base de dados não reinicie um processo que consegue recuperar.
 

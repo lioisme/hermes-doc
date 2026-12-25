@@ -13,7 +13,7 @@ description: Docker, 8개 대상의 릴리스 바이너리, Android Magisk 모�
 docker volume create hermes-router-data
 docker run --rm -v hermes-router-data:/data ghcr.io/lioisme/hermes-router:latest migrate
 docker run -d --name hermes-router \
-  -p 2017:2017 -v hermes-router-data:/data \
+  -p 127.0.0.1:2017:2017 -v hermes-router-data:/data \
   ghcr.io/lioisme/hermes-router:latest
 ```
 
@@ -38,6 +38,7 @@ docker run -d --name hermes-router \
 ```bash
 tar xzf hermes-router-server-linux-amd64.tar.gz
 cd hermes-router-server-linux-amd64
+./hermes-router migrate
 ./hermes-router --port 2017
 ```
 
@@ -45,6 +46,7 @@ Android에서는 공유 C++ 런타임이 라이브러리 경로에 있어야 합
 
 ```bash
 cd hermes-router-server-android-arm64
+LD_LIBRARY_PATH=. ./hermes-router migrate
 LD_LIBRARY_PATH=. ./hermes-router --port 2017
 ```
 
@@ -84,6 +86,12 @@ cargo build --release -p hermes-router-server
 워크스페이스는 Rust `1.96.0`(`rust-toolchain.toml`에 고정)과 콘솔용 Node.js `>= 22`를 사용합니다.
 
 ## systemd에서 실행 (예시)
+
+서비스를 처음 시작하기 전에 서비스 계정으로 데이터베이스를 만드세요.
+
+```bash
+sudo -u hermes /opt/hermes-router/hermes-router migrate --db /var/lib/hermes-router/hermes-router.db
+```
 
 ```ini
 [Unit]

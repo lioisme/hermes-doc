@@ -7,7 +7,7 @@ export const zh: HomeCopy = {
   lead: 'Hermes Router 把 22 个随包驱动（24 个注册名：5 个第一方加 17 个公开厂商驱动）收在一个 OpenAI 兼容 API 后面：不可绕过的钱包结算、每用户 API 密钥、可审计的分流规则。整个程序是一个 Rust 二进制，控制台直接内嵌。',
   ctaPrimary: '5 分钟开始',
   ctaSecondary: '打开在线演示',
-  meta: 'v0.0.4 · AGPL-3.0-only · Linux · macOS · Windows · Android',
+  meta: 'AGPL-3.0-only · Linux · macOS · Windows · Android',
   diagram: {
     clients: ['OpenAI SDK', 'Claude Code', 'Gemini SDK', 'Codex'],
     providers: ['OpenAI', 'Anthropic', 'Gemini', 'DeepSeek', 'Moonshot', 'Custom'],
@@ -152,10 +152,10 @@ export const zh: HomeCopy = {
     title: '像服务器一样运行，而不是像实验。',
     lead: '一个进程、一个数据目录、一个受支持实例。备份、健康检查与迁移都是命令，不是仪式。',
     points: [
-      { title: '/health 与 /ready', body: '存活检查是静态的；就绪检查会真的往数据库走一趟。' },
+      { title: '/health 与 /ready', body: '/health 检查存活；接流量前确认 /ready 返回 ready: true。' },
       { title: '/metrics 的 Prometheus', body: '默认只允许环回；对外暴露时用 token 把守。' },
       { title: 'SQLite，单写者', body: 'WAL、busy timeout 与文件租约挡住第二个写者。' },
-      { title: '离线 schema 迁移', body: 'hermes-router migrate 在开始服务前升级存量库。' },
+      { title: '离线 schema 迁移', body: '首次启动前和 schema 变更后，离线执行 hermes-router migrate。' },
       { title: '有意义的备份', body: '数据库与主密钥是两份责任，不能只备一份。' },
     ],
     link: '运维与监控',
@@ -179,10 +179,10 @@ export const zh: HomeCopy = {
   },
   migrate: {
     kicker: '迁移',
-    title: '把密钥、额度与模型一起带过来。',
+    title: '迁移模型与余额，重新签发 API 密钥。',
     lead: '字段映射表、可 dry-run 的导入器，以及切换 DNS 前的金丝雀请求。',
     cards: [
-      { title: '从 NewAPI 迁移', body: '渠道、令牌与额度 → 提供商、密钥与 micro-USD 钱包；附脚本。', link: '从 NewAPI 迁移' },
+      { title: '从 NewAPI 迁移', body: '映射提供商与钱包余额，再签发新的 API 密钥。', link: '从 NewAPI 迁移' },
       { title: '从 Sub2API 迁移', body: '订阅账号 → 凭证；权益 → 钱包余额；限制提前讲清。', link: '从 Sub2API 迁移' },
       { title: '从 one-api 迁移', body: '与 NewAPI 同源；复用映射，走更短的清单。', link: '从 one-api 迁移' },
     ],
@@ -192,7 +192,7 @@ export const zh: HomeCopy = {
     title: '五分钟，发出第一个请求。',
     lead: '不需要配置文件。第一个注册账号就是管理员。',
     steps: [
-      { title: '运行', body: '一个容器，一个数据卷，端口 2017。' },
+      { title: '运行', body: '先执行一次 migrate 建库，再启动网关，端口 2017。' },
       { title: '建路由', body: '提供商 → 上游模型 → 平台模型 → 密钥。' },
       { title: '调用', body: '任意 OpenAI SDK；模型名由你定。' },
     ],

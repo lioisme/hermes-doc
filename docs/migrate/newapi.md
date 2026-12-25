@@ -7,7 +7,7 @@ description: A verified field mapping from NewAPI channels, tokens and quota to 
 
 This guide moves a NewAPI deployment onto Hermes Router without pretending the two data models are the same. Read the “does not migrate” table before you schedule the window: two items — API keys and passwords — cannot be imported at all.
 
-The mapping was verified against NewAPI’s donor schema in this repository (`third_party/donors/new-api/model/channel.go`, `token.go`) and the Hermes endpoints in `docs/API.md`. The full path below was run on 2026-12-06 against a **source build of the NewAPI donor snapshot 6e40d9a6 (2026-12-05; release line v1.0.0-rc.52)** with SQLite: real NewAPI admin API → stop source → real SQLite export → Hermes import → billed canary. The upstream was the repository's deterministic OpenAI-compatible mock because the available third-party provider keys were not usable; that is the only substituted component and it is recorded in the evidence.
+This mapping targets the NewAPI SQLite schema (`model/channel.go`, `model/token.go`). Check your version. The site’s `npm run test:migration` uses a synthetic bundle and a local mock upstream, not a running NewAPI server or a live provider.
 
 ## What migrates
 
@@ -46,7 +46,9 @@ The mapping was verified against NewAPI’s donor schema in this repository (`th
 6. **Check source usernames against the target policy.** The default is 4–7 alphanumeric characters. Either pre-map the names or run the importer with `--relax-settings` (it raises the limit to 64 and allows a free charset).
 
 ::: danger Do not run two writers against the same Hermes database
-The gateway and the migration script must not write simultaneously. Run the script against a maintenance instance, or stop the gateway while the script runs; the single-writer lease will reject the second process anyway.
+Run `hermes-router migrate` with the target gateway stopped, then start one instance. Keep it running for both the dry run and the import: `migrate.mjs` calls its HTTP API and never opens the target database.
+
+Reuse the same `--state` file only for reruns of this bundle against the same target. Use a separate working directory for each migration.
 :::
 
 ## Field mapping details
@@ -116,16 +118,13 @@ export HERMES_ADMIN_PASSWORD='...'
 node migrate.mjs \
   --bundle ./newapi-bundle.json \
   --target http://127.0.0.1:2017 \
-  --admin-user "$HERMES_ADMIN_USER" \
-  --admin-pass "$HERMES_ADMIN_PASSWORD" \
   --dry-run
 ```
 
 Review the plan: counts, skipped rows, wallet totals, name conflicts and every URL normalization. Then run without `--dry-run`:
 
 ```bash
-node migrate.mjs --bundle ./newapi-bundle.json --target http://127.0.0.1:2017 \
-  --admin-user "$HERMES_ADMIN_USER" --admin-pass "$HERMES_ADMIN_PASSWORD"
+node migrate.mjs --bundle ./newapi-bundle.json --target http://127.0.0.1:2017
 ```
 
 Download the importer: <a href="/tools/migrate.mjs"><code>/tools/migrate.mjs</code></a>. It is idempotent for providers, upstream models and platform models by name; rerunning skips existing rows and reports them. It never writes to the source.
@@ -219,10 +218,10 @@ curl -sS -X POST "$BASE/api/v1/admin/users" \
   -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' \
   -d '{"username":"alice","password":"Temp#Passw0rd","email":"alice@example.com","email_verified":true}'
 
-UID=$(curl -sS "$BASE/api/v1/admin/users/by-username/alice" \
+USER_ID=$(curl -sS "$BASE/api/v1/admin/users/by-username/alice" \
   -H "Authorization: Bearer $TOKEN" | jq -r .user.id)
 
-curl -sS -X POST "$BASE/api/v1/admin/users/$UID/wallet/adjust" \
+curl -sS -X POST "$BASE/api/v1/admin/users/$USER_ID/wallet/adjust" \
   -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' \
   -d '{"amount":25.0,"memo":"newapi quota"}'
 
@@ -241,8 +240,8 @@ curl -sS -X POST "$BASE/api/v1/keys" \
 Run these checks in order; do not switch traffic before all of them pass.
 
 ```bash
-# 1. Readiness and a non-zero provider count
-curl -fsS "$BASE/ready"
+# 1. GET /ready: ready == true, provider_instances_active_total > 0
+curl -fsS "$BASE/ready" | jq -e '.ready == true and (.provider_instances_active_total > 0)'
 
 # 2. The platform model is visible
 curl -fsS "$BASE/v1/models" -H "Authorization: Bearer sk-…"
@@ -264,8 +263,6 @@ curl -fsS "$BASE/v1beta/models/gpt-4o-mini:generateContent" -H "x-goog-api-key: 
   -H 'content-type: application/json' \
   -d '{"contents":[{"role":"user","parts":[{"text":"ping"}]}]}'
 ```
-
-**Verified run (2026-12-06).** NewAPI donor 6e40d9a6 source build (release line v1.0.0-rc.52), SQLite: one channel with `public-model → mock-chat`, one user with quota `5,000,000` (=$10), one token `newapi-token-1`. The exporter produced 1 provider, 1 platform model, 1 route and 1 migrated user (root skipped; token reported for reissue). Hermes created them; `POST /v1/chat/completions` returned 200 with `mock ok`; usage was 120 prompt + 30 completion = 150 tokens; list/quote/paid were **$0.00018**, settlement `user_paid`; the wallet moved **$10 → $9.99982**; a dry-run rerun reported **0** new rows. The upstream was the deterministic mock; source instance, database, export, import and billing path were real. Evidence: `private/evidence/migration-newapi-2026-12-06.json`.
 
 ## Cutover and rollback
 

@@ -9,6 +9,8 @@ O Hermes Router expõe quatro dialetos de entrada. Use aquele que o seu cliente 
 
 O ID do modelo em cada pedido é o **nome do modelo de plataforma** que criou na consola, não o ID do modelo upstream.
 
+Envie os pedidos de inferência ao **gateway**, não à consola estática. OpenAI usa `/v1` e Gemini `/v1beta`. Não acrescente o prefixo de conta e administração `/api/v1` (por exemplo, `GET /api/v1/wallet` com JWT) aos caminhos de inferência.
+
 ## SDK OpenAI
 
 ### Python
@@ -107,6 +109,8 @@ Se o cliente pede uma “OpenAI API base” e acrescenta `/chat/completions`, o 
 curl http://127.0.0.1:2017/v1/models
 ```
 
+Na consola em desenvolvimento pode alternar manualmente entre cartões e tabela na página pública `/models`. A resposta da API não muda.
+
 `/v1/models` devolve apenas **modelos de plataforma ativos com pelo menos uma perna encaminhável**. Dependendo da definição `models_public`, pode exigir uma chave.
 
 ## Erros comuns
@@ -115,7 +119,7 @@ curl http://127.0.0.1:2017/v1/models
 |---|---|
 | Usar o ID do modelo upstream | Use o nome do modelo de plataforma. |
 | URL base termina em `/v1` para Anthropic ou Gemini | Use a origem do gateway; o cliente acrescenta o caminho do protocolo. |
-| Enviar `sk-…` para uma API de gestão | As chaves de API funcionam em `/v1/*` e rotas de utilização/catálogo; a gestão usa sessões JWT. |
+| Enviar `sk-…` para uma API de gestão | As chaves de API funcionam em `/v1/*`, `/v1beta/*` e rotas de utilização/catálogo; a gestão usa sessões JWT. |
 | Esperar listas de modelos permitidos por chave | As chaves do Hermes não transportam listas de modelos ou IP permitidos; isso não está implementado. |
 | Esperar planos de subscrição | Não existe um domínio de subscrições; use a carteira e os códigos de resgate. |
 

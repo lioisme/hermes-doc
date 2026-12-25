@@ -7,7 +7,7 @@ description: NewAPI のチャネル、トークン、クォータから Hermes �
 
 このガイドは、2 つのデータモデルが同じであるふりをせずに、NewAPI のデプロイを Hermes Router へ移行します。作業ウィンドウを計画する前に「移行しないもの」の表を読んでください。API キーとパスワードの 2 つはまったくインポートできません。
 
-マッピングは、このリポジトリの NewAPI ドナー schema（`third_party/donors/new-api/model/channel.go`、`token.go`）と `docs/API.md` の Hermes エンドポイントに対して検証されました。NewAPI donor 6e40d9a6（2026-12-05、release ライン v1.0.0-rc.52）の実ビルド + SQLite から Hermes への実走も完了しています。以下のコマンドは、ローカル検証実行で使われた正確な順序です。稼働中のゲートウェイ、決定論的な OpenAI 互換上流、使用量の行、ウォレットの差分です。公開している主張は、その実行が証明した内容に限られます。
+NewAPI の SQLite スキーマ（`model/channel.go`、`model/token.go`）と実際のバージョンを照合してください。サイトの `npm run test:migration` は合成データとローカルの模擬上流を使い、NewAPI サーバーや実際のプロバイダーは使いません。
 
 ## 移行するもの
 
@@ -47,7 +47,9 @@ description: NewAPI のチャネル、トークン、クォータから Hermes �
 6. **ソースのユーザー名が対象ポリシーに合うか確認します。** 既定は 4〜7 文字の英数字です。事前に名前を変えるか、インポーターに `--relax-settings` を付けます（上限 64・自由文字セット）。
 
 ::: danger 同じ Hermes データベースに対して 2 つのライターを実行しない
-ゲートウェイと移行スクリプトは同時に書き込んではいけません。メンテナンスインスタンスに対してスクリプトを実行するか、スクリプトの実行中はゲートウェイを停止してください。単一ライターのリースが 2 つ目のプロセスを拒否します。
+対象ゲートウェイの停止中に `hermes-router migrate` を実行し、1 インスタンスだけ起動します。`migrate.mjs` は対象データベースを直接開かず HTTP API を呼ぶため、ドライランと本番インポート中はゲートウェイを停止しないでください。
+
+移行ごとに作業ディレクトリを分け、同じ移行先で同じバンドルを再実行する場合に限り、元の `--state` ファイルを再利用します。
 :::
 
 ## フィールドマッピングの詳細
@@ -99,7 +101,7 @@ cache_price_usd_per_1m  = model_ratio × cache_ratio × 2
 
 ### オプション A — 正規化バンドル + インポーター（推奨）
 
-実運用では、まず NewAPI を停止し、`/tools/export-newapi.mjs` で実 SQLite をエクスポートします（`node export-newapi.mjs --db ./newapi.db --out ./newapi-bundle.json`）。以下の dry-run はその bundle に対して実行します。
+実運用では、まず NewAPI を停止し、[`/tools/export-newapi.mjs`](/tools/export-newapi.mjs) で実 SQLite をエクスポートします（`node export-newapi.mjs --db ./newapi.db --out ./newapi-bundle.json`）。以下の dry-run はその bundle に対して実行します。
 
 エクスポートからバンドルを生成します。バンドルの形はダウンロード可能なインポーターと [SKILL](#skill) に文書化されています。`--temp-password` を付けない場合、エクスポーターはユーザーごとに一意でポリシー準拠のパスワードを生成します。付ける場合は全ユーザーに同じ値を使うため、対象ポリシーを満たし、移行後にローテーションしてください。次に:
 
@@ -109,16 +111,13 @@ export HERMES_ADMIN_PASSWORD='...'
 node migrate.mjs \
   --bundle ./newapi-bundle.json \
   --target http://127.0.0.1:2017 \
-  --admin-user "$HERMES_ADMIN_USER" \
-  --admin-pass "$HERMES_ADMIN_PASSWORD" \
   --dry-run
 ```
 
 計画を確認します。件数、スキップされた行、ウォレット合計、名前の競合、すべての URL 正規化です。次に `--dry-run` なしで実行します。
 
 ```bash
-node migrate.mjs --bundle ./newapi-bundle.json --target http://127.0.0.1:2017 \
-  --admin-user "$HERMES_ADMIN_USER" --admin-pass "$HERMES_ADMIN_PASSWORD"
+node migrate.mjs --bundle ./newapi-bundle.json --target http://127.0.0.1:2017
 ```
 
 インポーターをダウンロード: <a href="/tools/migrate.mjs"><code>/tools/migrate.mjs</code></a>。プロバイダー、上流モデル、プラットフォームモデルに対して名前で冪等です。再実行すると既存行をスキップして報告します。ソースには決して書き込みません。
@@ -212,10 +211,10 @@ curl -sS -X POST "$BASE/api/v1/admin/users" \
   -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' \
   -d '{"username":"alice","password":"Temp#Passw0rd","email":"alice@example.com","email_verified":true}'
 
-UID=$(curl -sS "$BASE/api/v1/admin/users/by-username/alice" \
+USER_ID=$(curl -sS "$BASE/api/v1/admin/users/by-username/alice" \
   -H "Authorization: Bearer $TOKEN" | jq -r .user.id)
 
-curl -sS -X POST "$BASE/api/v1/admin/users/$UID/wallet/adjust" \
+curl -sS -X POST "$BASE/api/v1/admin/users/$USER_ID/wallet/adjust" \
   -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' \
   -d '{"amount":25.0,"memo":"newapi quota"}'
 
@@ -234,8 +233,8 @@ curl -sS -X POST "$BASE/api/v1/keys" \
 次のチェックを順番に実行します。すべて合格する前にトラフィックを切り替えないでください。
 
 ```bash
-# 1. Readiness and a non-zero provider count
-curl -fsS "$BASE/ready"
+# 1. GET /ready: ready == true, provider_instances_active_total > 0
+curl -fsS "$BASE/ready" | jq -e '.ready == true and (.provider_instances_active_total > 0)'
 
 # 2. The platform model is visible
 curl -fsS "$BASE/v1/models" -H "Authorization: Bearer sk-…"

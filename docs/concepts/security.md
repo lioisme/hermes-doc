@@ -13,11 +13,13 @@ The gateway sits between callers and upstream keys. It therefore holds two diffe
 |---|---|---|
 | JWT access token | Console, account APIs and gateway inference | Short-lived (15 minutes by default), signed HS256. Carries a `sid` claiming a `user_sessions` row. |
 | Refresh token | `/api/v1/auth/refresh` | 7 days by default. Refresh rotates the stored `jti`; sessions can be revoked individually, by logout or by `revoke-all`. |
-| API key | `/v1/*` plus usage/catalog routes (GatewayAuth) | Per-user; the owner can reveal the full value later. Prefix defaults to `sk`. |
+| API key | `/v1/*`, `/v1beta/*` plus usage/catalog routes (GatewayAuth) | Per-user; the owner can reveal the full value later. Prefix defaults to `sk`. |
 | `x-api-key` | All gateway ingress | Anthropic SDK style; same auth chain. |
 | `x-goog-api-key` | All gateway ingress | Gemini SDK style; same auth chain. |
 
 API keys cannot manage keys, wallets or admin resources. Management calls require a JWT.
+
+Every configured gateway can receive session tokens. Use HTTPS and only trusted origins from one deployment. Allow exact console origins in `HERMES_ROUTER_CORS_ALLOWED_ORIGINS`, not in the browser return URL. See [configuration](../guide/configure.md) for VLESS restrictions and separate hosting.
 
 A JWT is validated against the user record, the active flag, `token_version` and the `user_sessions` row named by `sid`. A revoked or expired session row rejects the token immediately. Changing a password, disabling a user or revoking sessions invalidates existing access tokens at the next request.
 

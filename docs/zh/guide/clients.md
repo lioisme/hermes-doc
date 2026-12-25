@@ -9,6 +9,8 @@ Hermes Router 提供四种入口方言。客户端原来说什么协议，就继
 
 每个请求里的模型 ID 都是你在控制台创建的**平台模型名**，不是上游模型 ID。
 
+推理请求应发到**网关**，而非静态控制台。OpenAI 走 `/v1`，Gemini 走 `/v1beta`。账户与管理接口走 `/api/v1`（如用 JWT 访问 `GET /api/v1/wallet`），不要给推理路径加此前缀。
+
 ## OpenAI SDK
 
 ### Python
@@ -107,6 +109,8 @@ curl "http://127.0.0.1:2017/v1beta/models/my-model:streamGenerateContent?alt=sse
 curl http://127.0.0.1:2017/v1/models
 ```
 
+开发版控制台的公开 `/models` 页可手动切换卡片与表格，不改变 API 返回值。
+
 `/v1/models` 只返回**启用且至少有一条可服务分流腿**的平台模型。根据 `models_public` 开关，可能需要密钥。
 
 ## 常见错误
@@ -115,7 +119,7 @@ curl http://127.0.0.1:2017/v1/models
 |---|---|
 | 使用了上游模型 ID | 用平台模型名。 |
 | Anthropic/Gemini 的 Base URL 带了 `/v1` | 用网关 origin；协议路径由客户端追加。 |
-| 把 `sk-…` 发给管理 API | API 密钥可用于 `/v1/*` 与用量/目录路由；管理面用 JWT 会话。 |
+| 把 `sk-…` 发给管理 API | API 密钥可用于 `/v1/*`、`/v1beta/*` 与用量/目录路由；管理面用 JWT 会话。 |
 | 期待每密钥的模型白名单 | Hermes 密钥不带模型/IP 白名单；未实现。 |
 | 期待订阅套餐 | 没有订阅域；用钱包与兑换码。 |
 

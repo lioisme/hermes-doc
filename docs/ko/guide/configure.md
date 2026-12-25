@@ -31,6 +31,20 @@ Hermes Router는 다음 순서로 설정을 읽습니다:
 ./hermes-router --db /data/hermes-router.db --bind 127.0.0.1 --port 2017
 ```
 
+## 콘솔 분리 배포
+
+내장 배포는 `VITE_API_BASE_URL`을 비워 동일 출처를 사용합니다. **0.0.4** 정적 배포는 빌드 시 게이트웨이 출처 하나(예: `https://api.example.com`)를 설정합니다. 게이트웨이 설정 예시는 다음과 같습니다.
+
+```dotenv
+HERMES_ROUTER_PUBLIC_BASE_URL=https://api.example.com
+HERMES_ROUTER_CONSOLE_BASE_URL=https://console.example.com
+HERMES_ROUTER_CORS_ALLOWED_ORIGINS=https://console.example.com,https://ops.example.com
+```
+
+CORS는 쉼표로 구분한 콘솔 출처(스킴, 호스트, 포트)와 정확히 일치해야 합니다. 경로와 와일드카드는 허용하지 않으며 사전 요청 캐시는 600초입니다. `HERMES_ROUTER_CONSOLE_BASE_URL`은 OAuth 및 결제 후 브라우저 복귀 주소일 뿐 CORS를 켜지 않습니다.
+
+**개발 버전 전용:** `VITE_API_BASE_URL`에 동일 배포의 신뢰할 수 있는 출처만 우선순위대로 쉼표로 구분해 지정합니다. 먼저 익명으로 `/ready`를 검사해 성공하고 JSON이 `ready: true`인 첫 후보를 선택합니다. 사용자는 주소를 변경할 수 없습니다. 장애 시 안전한 읽기만 재시도하며 쓰기는 다시 보내지 않습니다.
+
 ## 환경 변수
 
 일반적인 배포에 중요한 키들입니다. 주석이 포함된 전체 목록은 저장소의 `.env.example`에 있습니다.
@@ -93,7 +107,7 @@ PORT=2018 ./hermes-router --port 2019
 공급자 인스턴스는 `config.proxy_url`로 egress 프록시를 가질 수 있습니다. `config`에 저장되지 않고 `provider_instances.proxy_url_cipher`에 봉인되며(AAD는 행 id에 묶임), `proxy_url_hint`(`scheme://host:port`)와 `has_proxy_url`만 반환됩니다. `GET /api/v1/admin/provider-instances/{id}/proxy-url/reveal`은 평문을 반환하고 감사 이벤트를 기록합니다. 드라이버는 `egress_proxy_allowed`를 선언해야 합니다.
 
 - `http://`, `https://`, `socks5://`, `socks5h://`는 드라이버 HTTP 스택으로 전달됩니다.
-- `vless://` 링크(REALITY와 Vision 지원, `X25519MLKEM768` 하이브리드 키 공유)는 프로세스 내 루프백 SOCKS5 브리지가 종단하며 첫 사용 시 지연 시작합니다.
+- `vless://`는 첫 사용 시 프로세스 내 루프백 SOCKS5 브리지를 시작해 TCP 대상에 연결합니다. 전송은 RAW/TCP 또는 WebSocket(`ws`), 보안은 `none`, `tls`, `reality`입니다. REALITY는 `sni`와 `pbk`가 필수이고 `sid`는 선택 사항이며 `pqv`는 지원하지 않습니다. Vision(`xtls-rprx-vision` 또는 `xtls-rprx-vision-udp443`)은 RAW/TCP의 TLS 1.3 또는 REALITY에서만 작동하며 WebSocket이나 UDP는 지원하지 않습니다.
 - 잘못되거나 지원되지 않는 값은 `proxy_misconfigured` 또는 `proxy_unsupported`로 fail-closed하며 게이트웨이가 조용히 직접 연결하지 않습니다.
 
 ## 상태와 관측성
@@ -104,6 +118,8 @@ PORT=2018 ./hermes-router --port 2019
 | `GET /ready` | 없음 | 실제 데이터베이스 왕복. 데이터베이스를 사용할 수 없거나 바쁘면 `503`. 마스터 비밀 값 저하도 보고합니다. |
 | `GET /metrics` | 루프백 또는 토큰 | Prometheus 텍스트 형식. |
 | `GET /api/v1/public/config` | 없음 | 공개 기능 스위치. |
+
+`/health`는 생존 확인용입니다. 준비 상태는 `GET /ready` 성공과 JSON의 `ready: true`를 함께 확인하세요. 사용량 기록기가 멈추면 HTTP 200이어도 `ready: false`일 수 있습니다.
 
 컨테이너나 로드 밸런서 검사에는 레디니스를 넣으세요. 라이브니스는 공급자 수 쿼리가 실패해도 200을 반환하므로 데이터베이스가 잠깐 흔들릴 때 스스로 회복할 수 있는 프로세스를 재시작하지 않습니다.
 

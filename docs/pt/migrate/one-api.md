@@ -33,17 +33,19 @@ O one-api e o NewAPI partilham os mesmos conceitos principais: canais, tokens, u
 
 ## Executar
 
-Siga o [NewAPI → Opção A](./newapi.md#option-a-normalized-bundle-importer-recommended). O exportador incluído é específico do NewAPI e escreve sempre `"source": "newapi"`; para manter a proveniência one-api no relatório, edite o campo `source` do bundle ou passe `--source one-api` (apenas um rótulo). O importador trata o one-api e o NewAPI da mesma forma após a normalização.
+Siga o [NewAPI → Opção A](./newapi.md#option-a-normalized-bundle-importer-recommended)
+
+O exportador incluído é específico do NewAPI e escreve `"source": "newapi"`. Defina `source` como `one-api` no bundle. `--source one-api` só se aplica na ausência de um rótulo no bundle.
+
+Descarregue o [importador](/tools/migrate.mjs) para o diretório de trabalho.
 
 ```bash
 export HERMES_ADMIN_USER=gwadm
 export HERMES_ADMIN_PASSWORD='...'
-node scripts/migrate.mjs \
+node migrate.mjs \
   --source one-api \
   --bundle ./oneapi-bundle.json \
   --target http://127.0.0.1:2017 \
-  --admin-user "$HERMES_ADMIN_USER" \
-  --admin-pass "$HERMES_ADMIN_PASSWORD" \
   --dry-run
 ```
 
@@ -51,7 +53,7 @@ node scripts/migrate.mjs \
 
 Use as mesmas verificações do NewAPI:
 
-- `/ready` com uma contagem de provedores diferente de zero,
+- `GET /ready` → HTTP 200, `ready: true`, `provider_instances_active_total > 0`.
 - `/v1/models` contém os nomes importados,
 - um canário de chat devolve 200,
 - `/api/v1/usage/logs` tem a linha,
