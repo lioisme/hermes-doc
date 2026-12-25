@@ -32,15 +32,26 @@ jobs:
         env:
           BEFORE: ${{ github.event.before }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
           zero=0000000000000000000000000000000000000000
-          if [ -n "$PR_BASE" ]; then range="$PR_BASE..HEAD"
-          elif [ -n "$BEFORE" ] && [ "$BEFORE" != "$zero" ]; then range="$BEFORE..HEAD"
-          else range="origin/main..HEAD"; fi
+          # PR 查真实头提交；平台生成的临时合并提交不算作者提交。
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then range="${PR_BASE:?}..${PR_HEAD:?}"
+          elif [ -n "$BEFORE" ] && [ "$BEFORE" != "$zero" ]; then range="$BEFORE..$GITHUB_SHA"
+          elif git merge-base --is-ancestor "$GITHUB_SHA" origin/main 2>/dev/null; then range="$GITHUB_SHA^!"
+          else range="origin/main..$GITHUB_SHA"; fi
           want='lioisme <lioisme@users.noreply.github.com>'
-          bad=$(git log "$range" --format='%an <%ae>|%cn <%ce>' \
-            | awk -F'|' -v w="$want" '$1 != w || $2 != w' | sort -u)
+          bad=""
+          while IFS=$'\t' read -r sha ids; do
+            author="${ids%%|*}"
+            committer="${ids#*|}"
+            if [ "$author" = "$want" ] && [ "$committer" = "$want" ]; then continue; fi
+            # GitHub 网页/API 的 PR 合并提交：committer 为 GitHub，author 为业主本人，且是合并提交。
+            parents=$(git rev-list --parents -n 1 "$sha" | awk '{print NF}')
+            if [ "$committer" = "GitHub <noreply@github.com>" ] && [ "${parents:-0}" -ge 3 ] && [ "${author%% <*}" = "lioisme" ]; then continue; fi
+            bad="${bad}${bad:+$'\n'}${sha} ${author}|${committer}"
+          done < <(git log "$range" --format='%H%x09%an <%ae>|%cn <%ce>')
           if [ -n "$bad" ]; then
             echo "::error::commits not authored and committed by the owner in $range:"
             echo "$bad"
