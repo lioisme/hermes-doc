@@ -41,7 +41,7 @@ Vistas de modelos e saldo:
 | `x-goog-api-key: …` | JWT ou chave `sk-` |
 | `?key=…` | Compatível com Gemini, mas o valor pode aparecer nos registos de acesso; prefira um cabeçalho |
 
-As chaves `sk-` são aceites em `/v1/*` e nas rotas de utilização/catálogo que usam GatewayAuth. A conta e a gestão requerem um JWT. Cada resposta leva `x-request-id`; as vistas de utilização e decisão podem ser correlacionadas por ele.
+As chaves `sk-` são aceites em `/v1/*`, `/v1beta/*` e nas rotas de utilização/catálogo que usam GatewayAuth. A conta e a gestão requerem um JWT. Cada resposta leva `x-request-id`; as vistas de utilização e decisão podem ser correlacionadas por ele.
 
 ## Envelopes de erro
 
@@ -115,6 +115,16 @@ Os códigos de estado e corpos de erro upstream não são transmitidos literalme
 | `POST /api/v1/keys` | Criar uma chave API do utilizador (apenas o próprio JWT do utilizador). O prefixo é `sk` por omissão (`api_key_prefix`). |
 | `POST /api/v1/admin/backup` | Descarregar um snapshot SQLite consistente. |
 | `GET /health`, `GET /ready`, `GET /metrics` | Superfície de operações. |
+
+Use `/health` apenas para verificar se o processo está ativo. Para aceitar tráfego, exija sucesso em `GET /ready` e `ready: true` no JSON. Se o processo de escrita de utilização parar, pode receber HTTP 200 com `ready: false`.
+
+## Notificações de listas (em desenvolvimento, não incluídas em 0.0.4)
+
+- `GET /api/v1/events/{topic}`
+- `GET /api/v1/admin/events/{topic}`
+- `topic`: `calls`, `wallet`, `credentials`
+
+Use `Authorization: Bearer <JWT>` para as suas listas e um JWT de administrador para as de administração. Só o fluxo administrativo `credentials` admite o filtro opcional `instance_uid`. Os eventos SSE `ready` e `change` são avisos mínimos: volte a obter apenas a lista afetada, não os detalhes. Não transportam registos completos nem tokens de inferência.
 
 O caminho retirado `POST /api/v1/admin/channels` devolve `405`. Use `provider-instances` para trabalho novo; os endpoints legados `channels` permanecem para operações em lote por ID de canal e snapshots de saúde.
 

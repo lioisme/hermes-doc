@@ -13,7 +13,7 @@ Pick the deployment shape that matches the host. All of them run the same binary
 docker volume create hermes-router-data
 docker run --rm -v hermes-router-data:/data ghcr.io/lioisme/hermes-router:latest migrate
 docker run -d --name hermes-router \
-  -p 2017:2017 -v hermes-router-data:/data \
+  -p 127.0.0.1:2017:2017 -v hermes-router-data:/data \
   ghcr.io/lioisme/hermes-router:latest
 ```
 
@@ -38,6 +38,7 @@ Download the archive for your platform from [Releases](https://github.com/lioism
 ```bash
 tar xzf hermes-router-server-linux-amd64.tar.gz
 cd hermes-router-server-linux-amd64
+./hermes-router migrate
 ./hermes-router --port 2017
 ```
 
@@ -45,6 +46,7 @@ On Android, the shared C++ runtime must be on the library path:
 
 ```bash
 cd hermes-router-server-android-arm64
+LD_LIBRARY_PATH=. ./hermes-router migrate
 LD_LIBRARY_PATH=. ./hermes-router --port 2017
 ```
 
@@ -84,6 +86,12 @@ cargo build --release -p hermes-router-server
 The workspace uses Rust `1.96.0` (pinned by `rust-toolchain.toml`) and Node.js `>= 22` for the console.
 
 ## Run under systemd (example)
+
+Before starting the unit, create its database as the service user:
+
+```bash
+sudo -u hermes /opt/hermes-router/hermes-router migrate --db /var/lib/hermes-router/hermes-router.db
+```
 
 ```ini
 [Unit]

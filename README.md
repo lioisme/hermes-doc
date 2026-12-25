@@ -1,6 +1,6 @@
 # Hermes Router — official website
 
-VitePress site for [Hermes Router](https://github.com/lioisme/hermes-router): landing page, five-language documentation, SEO metadata and an end-to-end verified migration path from NewAPI, plus mapping guides for one-api and Sub2API.
+VitePress site for [Hermes Router](https://github.com/lioisme/hermes-router): landing page, five-language documentation, SEO metadata and a migration guide and importer from NewAPI, plus mapping guides for one-api and Sub2API.
 
 ## Stack
 
@@ -53,13 +53,13 @@ npm run check:visual    # 1440/768/390 overflow checks + screenshots (needs Chro
 
 `check:a11y` and `check:visual` need a Chromium binary. They reuse the local Playwright cache; set `CHROME_PATH` if it lives elsewhere. CI runs build + locales + links + SEO + budget only.
 
-The migration flow is verified separately with a real NewAPI source build + SQLite, a real Hermes gateway and a deterministic upstream:
+The migration check needs a built `../hermes-router/target/{release,debug}/hermes-router` (release first; set `HERMES_ROUTER_SERVER_BIN` to override) and the sibling gateway’s `scripts/validation/mock_upstream.mjs`. It does not compile Rust.
 
 ```bash
 npm run test:migration
 ```
 
-It starts `hermes-router` with an isolated database, runs the importer, makes a canary request through a deterministic OpenAI-compatible upstream, asserts the usage row and wallet delta, and checks that a dry-run rerun adds nothing. Evidence is written under `private/evidence/` (gitignored).
+After the offline tests, the script runs `migrate` and boots a real gateway on loopback. It imports a **synthetic** NewAPI-shaped bundle, sends Chat and Messages requests to the local mock upstream, checks usage, wallet debit and a no-op dry rerun. It does not start NewAPI, test the SQLite exporter or contact a live provider. Each run keeps its database, keys and `result.json` in its own `private/evidence/migration-*` directory (gitignored; treat as sensitive).
 
 ## Deployment
 
@@ -82,7 +82,7 @@ The canonical origin lives in `docs/.vitepress/data/site.ts` and `scripts/lib/si
 - Live demo link: `https://tokenrs.cc.cd/`.
 - OG images in `docs/public/og/` are generated with `npm run og` (Playwright, 1200×630, five locales).
 - The migration skill is `docs/public/skills/migrate-to-hermes-router.md`; the importer is `scripts/migrate.mjs` and the NewAPI SQLite exporter is `scripts/export-newapi.mjs` (published under `/tools/`).
-- The practised NewAPI run is recorded in `private/evidence/migration-newapi-2026-12-06.json`.
+- `npm run capture` checks for all four local public-page images in `../hermes-router/docs/assets/` and fails if the set is incomplete. `npm run capture -- --live` explicitly requests the branded demo instead. Outputs and source metadata stay under a new `private/shots-raw/capture-*` directory for review; neither mode publishes or replaces gallery files.
 
 ## License
 

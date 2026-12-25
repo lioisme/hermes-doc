@@ -13,11 +13,13 @@ description: JWT 会话、每用户 API 密钥、加密的上游凭证、管理�
 |---|---|---|
 | JWT access token | 控制台、账户 API 与网关推理 | 短时（默认 15 分钟），HS256 签名，带指向 `user_sessions` 行的 `sid`。 |
 | Refresh token | `/api/v1/auth/refresh` | 默认 7 天；刷新轮换存储的 `jti`；会话可逐个吊销、登出或 `revoke-all`。 |
-| API 密钥 | `/v1/*` 及 usage/catalog 网关路由（GatewayAuth） | 每用户一把；本人可稍后回看完整值。前缀默认 `sk`。 |
+| API 密钥 | `/v1/*`、`/v1beta/*` 及 usage/catalog 网关路由（GatewayAuth） | 每用户一把；本人可稍后回看完整值。前缀默认 `sk`。 |
 | `x-api-key` | 所有网关入口 | Anthropic SDK 风格；同一条鉴权链。 |
 | `x-goog-api-key` | 所有网关入口 | Gemini SDK 风格；同一条鉴权链。 |
 
 API 密钥不能管理密钥、钱包或管理资源。管理调用需要 JWT。
+
+每个候选网关都可能收到会话令牌。只使用同一部署的可信 HTTPS 来源。用 `HERMES_ROUTER_CORS_ALLOWED_ORIGINS` 精确允许控制台来源，不能用浏览器回跳地址代替。VLESS 限制与分离部署见[配置](../guide/configure.md)。
 
 JWT 会校验用户记录、启用位、`token_version` 以及 `sid` 指向的 `user_sessions` 行。已吊销或过期的会话行立即拒绝 token。改密、停用用户或撤销会话后，已有 access token 在下一次请求时失效。
 

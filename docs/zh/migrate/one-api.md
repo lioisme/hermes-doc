@@ -33,7 +33,11 @@ one-api 与 NewAPI 共享同一套核心概念：渠道、令牌、用户、配�
 
 ## 执行
 
-按[NewAPI 方案 A](./newapi.md#option-a-normalized-bundle-importer-recommended)走。随包导出器只针对 NewAPI，固定写 `"source": "newapi"`；若报告里要保留 one-api 来源，改 bundle 的 `source` 字段或传 `--source one-api`（仅作标签）。归一化之后，导入器把 one-api 与 NewAPI 同等处理。
+按[NewAPI 方案 A](./newapi.md#option-a-normalized-bundle-importer-recommended)
+
+随附的导出器仅针对 NewAPI，默认写入 `"source": "newapi"`。将 bundle 的 `source` 设为 `one-api`。仅当 bundle 未提供来源时，`--source one-api` 才生效。
+
+将[导入器](/tools/migrate.mjs)下载到当前工作目录。
 
 ```bash
 export HERMES_ADMIN_USER=gwadm
@@ -42,8 +46,6 @@ node migrate.mjs \
   --source one-api \
   --bundle ./oneapi-bundle.json \
   --target http://127.0.0.1:2017 \
-  --admin-user "$HERMES_ADMIN_USER" \
-  --admin-pass "$HERMES_ADMIN_PASSWORD" \
   --dry-run
 ```
 
@@ -51,7 +53,7 @@ node migrate.mjs \
 
 与 NewAPI 相同的检查：
 
-- `/ready` 且提供商数非零；
+- `GET /ready` → HTTP 200, `ready: true`, `provider_instances_active_total > 0`.
 - `/v1/models` 包含导入的名称；
 - 一个 chat 金丝雀返回 200；
 - `/api/v1/usage/logs` 有该行；

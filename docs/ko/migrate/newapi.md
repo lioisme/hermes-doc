@@ -7,7 +7,7 @@ description: NewAPI 채널, 토큰, 할당량을 Hermes 공급자, 키, micro-US
 
 이 안내는 두 데이터 모델이 같다고 가정하지 않고 NewAPI 배포를 Hermes Router로 옮깁니다. 전환 시간을 잡기 전에 “마이그레이션되지 않는 것” 표를 읽으세요. API 키와 비밀번호 두 항목은 아예 가져올 수 없습니다.
 
-매핑은 이 저장소의 NewAPI 원본 스키마(`third_party/donors/new-api/model/channel.go`, `token.go`)와 `docs/API.md`의 Hermes 엔드포인트에 대해 검증했습니다. NewAPI donor 6e40d9a6(2026-12-05, release 라인 v1.0.0-rc.52) 실제 빌드 + SQLite에서 Hermes로의 실주행도 완료했습니다. 아래 명령은 로컬 검증 실행에서 쓴 정확한 순서입니다. 실행 중인 게이트웨이, 결정론적 OpenAI 호환 업스트림, 사용량 행, 지갑 변화량입니다. 공개 주장은 그 실행이 입증한 것에 한정됩니다.
+NewAPI SQLite 스키마(`model/channel.go`, `model/token.go`)와 실제 버전을 대조하세요. 사이트의 `npm run test:migration`은 합성 데이터와 로컬 모의 업스트림을 사용하며 NewAPI 서버나 실제 공급자를 사용하지 않습니다.
 
 ## 마이그레이션되는 것
 
@@ -47,7 +47,9 @@ description: NewAPI 채널, 토큰, 할당량을 Hermes 공급자, 키, micro-US
 6. **소스 사용자 이름이 대상 정책에 맞는지 확인합니다.** 기본은 4–7자 영숫자입니다. 미리 이름을 바꾸거나 가져오기에 `--relax-settings`를 붙입니다(상한 64, 자유 문자 집합).
 
 ::: danger 같은 Hermes 데이터베이스에 두 쓰기자를 실행하지 마세요
-게이트웨이와 마이그레이션 스크립트가 동시에 쓰면 안 됩니다. 유지보수 인스턴스에 스크립트를 실행하거나 스크립트가 도는 동안 게이트웨이를 중지하세요. 단일 쓰기자 임대가 두 번째 프로세스를 어차피 거부합니다.
+대상 게이트웨이를 중지한 상태에서 `hermes-router migrate`를 실행한 뒤 인스턴스 하나를 시작하세요. `migrate.mjs`는 대상 데이터베이스를 직접 열지 않고 HTTP API를 호출하므로 모의 실행과 실제 가져오기 중에는 게이트웨이를 계속 실행하세요.
+
+마이그레이션마다 별도의 작업 디렉터리를 사용하고 같은 대상에 같은 번들을 다시 적용할 때만 기존 `--state` 파일을 재사용하세요.
 :::
 
 ## 필드 매핑 세부
@@ -99,7 +101,7 @@ cache_price_usd_per_1m  = model_ratio × cache_ratio × 2
 
 ### 옵션 A — 정규화된 번들 + 임포터(권장)
 
-실제 운영에서는 먼저 NewAPI를 중지하고 `/tools/export-newapi.mjs`로 실제 SQLite를 내보냅니다(`node export-newapi.mjs --db ./newapi.db --out ./newapi-bundle.json`). `--temp-password`를 생략하면 내보내기가 사용자마다 고유하고 정책을 충족하는 비밀번호를 생성합니다. 지정하면 모든 사용자에게 같은 값을 쓰므로 대상 정책을 충족해야 하며 마이그레이션 후 교체해야 합니다. 아래 dry-run은 그 번들에 대해 실행합니다.
+실제 운영에서는 먼저 NewAPI를 중지하고 [`/tools/export-newapi.mjs`](/tools/export-newapi.mjs)로 실제 SQLite를 내보냅니다(`node export-newapi.mjs --db ./newapi.db --out ./newapi-bundle.json`). `--temp-password`를 생략하면 내보내기가 사용자마다 고유하고 정책을 충족하는 비밀번호를 생성합니다. 지정하면 모든 사용자에게 같은 값을 쓰므로 대상 정책을 충족해야 하며 마이그레이션 후 교체해야 합니다. 아래 dry-run은 그 번들에 대해 실행합니다.
 
 내보낸 데이터로 번들을 만듭니다. 번들 형식은 내려받을 수 있는 임포터와 [SKILL](#skill)에 문서화되어 있습니다. 그다음:
 
@@ -109,16 +111,13 @@ export HERMES_ADMIN_PASSWORD='...'
 node migrate.mjs \
   --bundle ./newapi-bundle.json \
   --target http://127.0.0.1:2017 \
-  --admin-user "$HERMES_ADMIN_USER" \
-  --admin-pass "$HERMES_ADMIN_PASSWORD" \
   --dry-run
 ```
 
 계획을 검토합니다: 개수, 건너뛴 행, 지갑 합계, 이름 충돌, 모든 URL 정규화. 그런 다음 `--dry-run` 없이 실행합니다:
 
 ```bash
-node migrate.mjs --bundle ./newapi-bundle.json --target http://127.0.0.1:2017 \
-  --admin-user "$HERMES_ADMIN_USER" --admin-pass "$HERMES_ADMIN_PASSWORD"
+node migrate.mjs --bundle ./newapi-bundle.json --target http://127.0.0.1:2017
 ```
 
 임포터 다운로드: <a href="/tools/migrate.mjs"><code>/tools/migrate.mjs</code></a>. 공급자, 업스트림 모델, 플랫폼 모델을 이름 기준으로 멱등 처리하며 다시 실행하면 기존 행을 건너뛰고 보고합니다. 소스에는 절대 쓰지 않습니다.
@@ -212,10 +211,10 @@ curl -sS -X POST "$BASE/api/v1/admin/users" \
   -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' \
   -d '{"username":"alice","password":"Temp#Passw0rd","email":"alice@example.com","email_verified":true}'
 
-UID=$(curl -sS "$BASE/api/v1/admin/users/by-username/alice" \
+USER_ID=$(curl -sS "$BASE/api/v1/admin/users/by-username/alice" \
   -H "Authorization: Bearer $TOKEN" | jq -r .user.id)
 
-curl -sS -X POST "$BASE/api/v1/admin/users/$UID/wallet/adjust" \
+curl -sS -X POST "$BASE/api/v1/admin/users/$USER_ID/wallet/adjust" \
   -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' \
   -d '{"amount":25.0,"memo":"newapi quota"}'
 
@@ -234,8 +233,8 @@ curl -sS -X POST "$BASE/api/v1/keys" \
 이 검사를 순서대로 실행하고 모두 통과하기 전에는 트래픽을 전환하지 마세요.
 
 ```bash
-# 1. Readiness and a non-zero provider count
-curl -fsS "$BASE/ready"
+# 1. GET /ready: ready == true, provider_instances_active_total > 0
+curl -fsS "$BASE/ready" | jq -e '.ready == true and (.provider_instances_active_total > 0)'
 
 # 2. The platform model is visible
 curl -fsS "$BASE/v1/models" -H "Authorization: Bearer sk-…"

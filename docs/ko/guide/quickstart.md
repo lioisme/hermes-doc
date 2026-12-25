@@ -20,17 +20,19 @@ description: Docker로 Hermes Router를 실행하고, 첫 관리자를 만들고
 docker volume create hermes-router-data
 docker run --rm -v hermes-router-data:/data ghcr.io/lioisme/hermes-router:latest migrate
 docker run -d --name hermes-router \
-  -p 2017:2017 -v hermes-router-data:/data \
+  -p 127.0.0.1:2017:2017 -v hermes-router-data:/data \
   ghcr.io/lioisme/hermes-router:latest
 ```
 
-`http://127.0.0.1:2017`을 여세요. 콘솔은 바이너리에서 제공되며, 따로 배포할 프런트엔드가 없습니다.
+`http://127.0.0.1:2017`을 여세요. 내장 콘솔은 동일 출처를 사용하며 [hermes-web을 별도로 배포](./configure.md)할 수도 있습니다. 바이너리라면 같은 디렉터리에서 `./hermes-router migrate` 후 `./hermes-router`를 실행하세요.
 
 컨테이너가 시작되면 레디니스를 확인합니다:
 
 ```bash
 curl -fsS http://127.0.0.1:2017/ready
 ```
+
+`/health`는 생존 확인용입니다. 준비 상태는 `GET /ready` 성공과 JSON의 `ready: true`를 함께 확인하세요. 사용량 기록기가 멈추면 HTTP 200이어도 `ready: false`일 수 있습니다.
 
 ## 2. 첫 계정 등록
 
@@ -83,7 +85,7 @@ curl http://127.0.0.1:2017/v1/chat/completions \
 | `no_available_upstream` | 라우트 레그나 자격 증명이 요청을 처리할 수 없습니다: 비활성 자격 증명, 프로세스 내 쿨다운 또는 용량 소진. |
 | `insufficient_balance` | 요청 견적을 커버할 지갑 잔액이 부족합니다. |
 | `invalid_api_key` | 키가 없거나 알 수 없습니다. 비활성 키는 `api_key_disabled`를 반환합니다. |
-| 관리 페이지의 401 | API 키는 `/v1/*`와 사용량/카탈로그 경로에서 허용됩니다. 관리면에는 JWT 세션이 필요합니다. |
+| 관리 페이지의 401 | API 키는 `/v1/*`, `/v1beta/*`와 사용량/카탈로그 경로에서 허용됩니다. 관리면에는 JWT 세션이 필요합니다. |
 
 ## 다음
 

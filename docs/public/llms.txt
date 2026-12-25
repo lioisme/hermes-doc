@@ -2,7 +2,7 @@
 
 > Self-hosted, OpenAI-compatible multi-provider AI gateway in a single Rust binary. Wallet billing, per-user keys, routing, failover and an embedded console.
 
-- Version: 0.0.1 (initial public release)
+- Version: 0.0.4 (released; pre-1.0)
 - License: AGPL-3.0-only
 - Repository: https://github.com/lioisme/hermes-router
 - Website: https://hermesrouter.org
@@ -37,8 +37,17 @@
 - [FAQ](https://hermesrouter.org/reference/faq.html)
 - [License and name](https://hermesrouter.org/legal.html)
 
+## Integration
+
+- Run `hermes-router migrate` offline before first start and schema upgrades, using the same database as the server.
+- `/health` is liveness. Require successful `GET /ready` with JSON `ready: true` for readiness; HTTP 200 alone is insufficient.
+- Inference: `/v1` and `/v1beta`. Accounts and administration: `/api/v1` and `/api/v1/admin`.
+- Platform model policies: `ordered`, `weighted`. Credential policies: `rotate`, `ordered`, `weighted`. Capacity marks a busy leg, not a channel error-rate failure.
+- The embedded console is same-origin. For a separate hermes-web build set `VITE_API_BASE_URL`; configure exact console origins in `HERMES_ROUTER_CORS_ALLOWED_ORIGINS` (600 s preflight). `HERMES_ROUTER_CONSOLE_BASE_URL` controls browser returns, not CORS.
+- Development only, not 0.0.4: ordered trusted origins of the same deployment, anonymous `/ready` selection, no user override and no write replay; JWT list notifications at `/api/v1/events/{topic}` and `/api/v1/admin/events/{topic}`.
+
 ## Known limits
 
 - One SQLite writer; one supported instance.
-- `least_cost` and `fill_first` have current behavior gaps.
+- Cooldown state is process-local and resets on restart. No per-key quotas or model/IP allowlists.
 - API keys, passwords, subscriptions and historical logs are not importable.

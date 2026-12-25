@@ -1,16 +1,23 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { DIST, listHtml, pagePath, resolveTarget } from './lib/site.mjs'
+import { DIST, SITE_URL, internalTargets, listHtml, pagePath, resolveTarget } from './lib/site.mjs'
 
 const errors = []
 let checked = 0
 let external = 0
 
-for (const file of listHtml()) {
+const llms = path.join(DIST, 'llms.txt')
+for (const file of [...listHtml(), llms]) {
   if (pagePath(file) === '/404.html') continue
   const html = fs.readFileSync(file, 'utf8')
-  for (const match of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
-    const ref = match[1]
+  const refs = file === llms
+    ? Array.from(html.matchAll(/\]\(([^)]+)\)/g), match => match[1])
+    : internalTargets(html)
+  if (file === llms && (!refs.length || refs.some(ref => !ref.startsWith(`${SITE_URL}/`)))) {
+    errors.push(`llms.txt: expected absolute links under ${SITE_URL}/`)
+  }
+  for (const link of refs) {
+    const ref = link.startsWith(`${SITE_URL}/`) ? link.slice(SITE_URL.length) : link
     if (/^(?:https?:)?\/\//.test(ref) || ref.startsWith('mailto:') || ref.startsWith('data:')) {
       external += 1
       continue

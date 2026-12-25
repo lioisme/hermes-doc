@@ -7,6 +7,8 @@ description: Platform models, upstream models, route legs, two routing policies,
 
 Routing answers one question: given a platform model and a request, which upstream call should be attempted first, and what happens when it fails?
 
+The development console groups routing governance into six tabs at `/console/routing`. These are views, not six routing policies.
+
 ## The chain
 
 ```text
@@ -59,7 +61,7 @@ Inside the provider of a chosen leg, the credential policy decides which credent
 - **Durable availability is one switch.** Credentials and providers have an enabled/disabled state. Disabled credentials are skipped; a provider whose credential rows exist but are all disabled fails closed with `credential_unavailable` and is never treated as anonymous.
 - **No persisted health table.** A failing attempt is classified in the current request and advances to the next candidate when responsibility allows. Classified failures feed bounded process-local cooldown state, which is cleared on restart and resettable by an administrator.
 - **Responsibility decides rematch.** User responsibility (context length, max tokens, content policy, unsupported parameter/feature, unsupported reasoning effort, 413/415) and gateway responsibility (driver build/unsupported, admission/configuration) terminate without rematch. Upstream responsibility (401/402/403/408/429, 5xx, transport, parse, envelope, capacity/model-unavailable) may rematch.
-- **Capacity is transient.** Capacity failures write a short TTL busy marker (`capacity_busy_ttl_secs`, default 30 s, `0` disables it) and feed the channel error-rate window; they never open a channel-wide circuit or retire a route association. Requests wait in `queued` only while actually waiting for capacity.
+- **Capacity is transient.** Capacity failures write a short TTL busy marker (`capacity_busy_ttl_secs`, default 30 s, `0` disables it) and do not feed the channel error-rate window; they never open a channel-wide circuit or retire a route association. Requests wait in `queued` only while actually waiting for capacity.
 - **Account blocks are explicit rows.** A quota-exhaustion `429` can block an account window `(channel_id, account_key)` with an optional deadline; blocked accounts are fail-closed. Administrators can reset an account window.
 - **Budgets and deadlines.** Retry, attempt and total-time budgets are bounded (`upstream_attempt_cap`, `rematch_max_attempts`, `retry_same_leg_max`, `retry_total_time_budget_ms`). Switching to another leg does not sleep, and streaming requests do not fail over after the first byte.
 - **Errors surface honestly.** Quota and capacity exhaustion answer HTTP `429` with `Retry-After` (the upstream value or the 60 s / 5 s defaults); upstream failure answers `502`; database busy/unavailable answers `503`. Candidate exhaustion returns the last classified error; the gateway never sleeps through a cooldown.

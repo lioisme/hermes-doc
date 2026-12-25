@@ -9,6 +9,8 @@ Hermes Router exposes four ingress dialects. Use the one your client already spe
 
 The model ID in every request is the **platform model name** you created in the console, not the upstream model ID.
 
+Send inference to the **gateway**, not the static console. OpenAI uses `/v1`, Gemini `/v1beta`. Account and admin calls use `/api/v1` (for example `GET /api/v1/wallet` with a JWT); never prepend it to inference paths.
+
 ## OpenAI SDK
 
 ### Python
@@ -107,6 +109,8 @@ If the client asks for an “OpenAI API base” and appends `/chat/completions`,
 curl http://127.0.0.1:2017/v1/models
 ```
 
+In the development console, switch the public `/models` page between cards and a table manually. This changes presentation, not API results.
+
 `/v1/models` returns only **active platform models with at least one routable leg**. Depending on the `models_public` setting, it may require a key.
 
 ## Common mistakes
@@ -115,7 +119,7 @@ curl http://127.0.0.1:2017/v1/models
 |---|---|
 | Using the upstream model ID | Use the platform model name. |
 | Base URL ends in `/v1` for Anthropic or Gemini | Use the gateway origin; the client appends the protocol path. |
-| Sending `sk-…` to a management API | API keys work on `/v1/*` and usage/catalog routes; management uses JWT sessions. |
+| Sending `sk-…` to a management API | API keys work on `/v1/*`, `/v1beta/*` and usage/catalog routes; management uses JWT sessions. |
 | Expecting per-key model allowlists | Hermes keys do not carry model or IP allowlists; those are not implemented. |
 | Expecting subscription plans | There is no subscription domain; use the wallet, gift codes and quota cards. |
 

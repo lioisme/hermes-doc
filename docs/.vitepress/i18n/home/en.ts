@@ -7,7 +7,7 @@ export const en: HomeCopy = {
   lead: 'Hermes Router puts one OpenAI-compatible API in front of 22 bundled provider drivers (24 registered names: 5 first-party plus 17 public vendor drivers) — with wallet settlement that cannot be bypassed, per-user keys, and routing you can audit. One Rust binary. Console included.',
   ctaPrimary: 'Start in 5 minutes',
   ctaSecondary: 'Open the live demo',
-  meta: 'v0.0.4 · AGPL-3.0-only · Linux · macOS · Windows · Android',
+  meta: 'AGPL-3.0-only · Linux · macOS · Windows · Android',
   diagram: {
     clients: ['OpenAI SDK', 'Claude Code', 'Gemini SDK', 'Codex'],
     providers: ['OpenAI', 'Anthropic', 'Gemini', 'DeepSeek', 'Moonshot', 'Custom'],
@@ -152,10 +152,10 @@ export const en: HomeCopy = {
     title: 'Behave like a server, not a science project.',
     lead: 'One process, one data directory, one supported instance. Backups, health checks and migrations are commands, not rituals.',
     points: [
-      { title: '/health and /ready', body: 'Liveness is static. Readiness performs a real database round-trip.' },
+      { title: '/health and /ready', body: 'Check the process with /health. For traffic, require /ready to return ready: true.' },
       { title: 'Prometheus at /metrics', body: 'Loopback by default; token-gated when exposed.' },
       { title: 'SQLite, single writer', body: 'WAL, busy timeout and a file lease stop the second writer.' },
-      { title: 'Offline schema migration', body: 'hermes-router migrate upgrades an existing database before serving.' },
+      { title: 'Offline schema migration', body: 'Run hermes-router migrate before first start and after schema changes.' },
       { title: 'Backups that mean something', body: 'The database and the master key are separate responsibilities.' },
     ],
     link: 'Operate and monitor',
@@ -180,10 +180,10 @@ export const en: HomeCopy = {
   },
   migrate: {
     kicker: 'Migrate',
-    title: 'Bring the keys, quotas and models with you.',
+    title: 'Move models and balances. Issue new API keys.',
     lead: 'Mapping tables, a dry-run importer, and a canary request before you switch DNS.',
     cards: [
-      { title: 'From NewAPI', body: 'Channels, tokens and quota → providers, keys and micro-USD wallets. Script included.', link: 'Migrate from NewAPI' },
+      { title: 'From NewAPI', body: 'Map providers and wallet balances, then issue fresh API keys.', link: 'Migrate from NewAPI' },
       { title: 'From Sub2API', body: 'Subscription accounts → credentials; entitlements → wallet credit. Limits stated up front.', link: 'Migrate from Sub2API' },
       { title: 'From one-api', body: 'Same lineage as NewAPI; reuse the mapping with a shorter checklist.', link: 'Migrate from one-api' },
     ],
@@ -193,7 +193,7 @@ export const en: HomeCopy = {
     title: 'A request in five minutes.',
     lead: 'No config file required. The first account becomes the administrator.',
     steps: [
-      { title: 'Run it', body: 'One container, one volume, port 2017.' },
+      { title: 'Run it', body: 'Run migrate once, then start the gateway on port 2017.' },
       { title: 'Create the route', body: 'Provider → upstream model → platform model → key.' },
       { title: 'Call it', body: 'Any OpenAI SDK. The model name is yours.' },
     ],

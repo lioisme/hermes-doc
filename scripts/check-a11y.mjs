@@ -1,4 +1,3 @@
-import path from 'node:path'
 import { createRequire } from 'node:module'
 import { chromium } from 'playwright-core'
 import { findChrome, serveDist } from './lib/site.mjs'
@@ -20,7 +19,10 @@ const pages = [
 for (const [route, scheme] of pages) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, colorScheme: scheme })
   const page = await context.newPage()
+  page.on('pageerror', error => errors.push(`${route}: ${error.message}`))
   await page.goto(`${server.url}${route}`, { waitUntil: 'networkidle', timeout: 60000 })
+  // VitePress sets the theme switch title in a post-hydration effect.
+  await page.locator('.VPNavBarAppearance .VPSwitchAppearance[title]:not([title=""])').waitFor({ timeout: 15000 })
   await page.addScriptTag({ path: axePath })
   const result = await page.evaluate(async () => {
     return await window.axe.run(document, {
@@ -31,6 +33,7 @@ for (const [route, scheme] of pages) {
   if (bad.length) {
     for (const violation of bad) {
       errors.push(`${route} (${scheme}): ${violation.id} [${violation.impact}] ${violation.help} (${violation.nodes.length} nodes)`)
+      for (const node of violation.nodes) console.error(`${node.target.join(' ')}: ${node.failureSummary}`)
     }
   }
   console.log(`${route} (${scheme}): ${result.violations.length} violations, ${bad.length} critical/serious`)

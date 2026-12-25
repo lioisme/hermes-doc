@@ -15,7 +15,7 @@ Hermes Router is designed to be operated like a small server: one process, one d
 | `GET /ready` | A real database round-trip. `503` when the database is unavailable or busy. Also reports `master_secret_source`, `master_secret_degraded`, mail/OAuth decrypt skips and the active provider count. |
 | `GET /metrics` | Prometheus text format. Loopback by default; remote access requires a token. |
 
-Use `/ready` for container and load-balancer checks. Use `/health` only for “is the process up?” alerts; its status stays 200 even when the count query fails.
+Use `/health` for liveness only. For readiness, require a successful `GET /ready` and JSON `ready: true`: a stopped usage writer can produce HTTP 200 with `ready: false`.
 
 ```bash
 curl -fsS http://127.0.0.1:2017/ready

@@ -7,7 +7,7 @@ description: Mapeamento verificado de canais, tokens e quota do NewAPI para prov
 
 Este guia move uma implementação do NewAPI para o Hermes Router sem fingir que os dois modelos de dados são iguais. Leia a tabela «não migra» antes de agendar a janela: dois itens — chaves de API e palavras-passe — não podem ser importados de todo.
 
-O mapeamento foi verificado contra o esquema doador do NewAPI neste repositório (`third_party/donors/new-api/model/channel.go`, `token.go`) e os endpoints do Hermes em `docs/API.md`. O percurso completo também foi executado a partir de um build real do snapshot doador NewAPI 6e40d9a6 (2026-12-05, linha de release v1.0.0-rc.52) + SQLite para o Hermes. Os comandos abaixo são a sequência exata usada pela execução de verificação local: um gateway em execução, um upstream determinístico compatível com OpenAI, uma linha de utilização e um delta na carteira. As afirmações públicas limitam-se ao que essa execução provou.
+Compare o esquema SQLite do NewAPI (`model/channel.go`, `model/token.go`) com a sua versão. O `npm run test:migration` do site usa um pacote sintético e um serviço local simulado, não um servidor NewAPI nem um provedor real.
 
 ## O que migra
 
@@ -47,7 +47,9 @@ O mapeamento foi verificado contra o esquema doador do NewAPI neste repositório
 6. **Verifique os nomes de utilizador da origem face à política de destino.** A predefinição é 4–7 caracteres alfanuméricos. Pré-mapeie os nomes ou execute o importador com `--relax-settings` (limite 64 e conjunto livre).
 
 ::: danger Não execute dois escritores contra a mesma base de dados Hermes
-O gateway e o script de migração não devem escrever em simultâneo. Execute o script contra uma instância de manutenção, ou pare o gateway enquanto o script corre; o lease de escritor único rejeitará o segundo processo de qualquer forma.
+Execute `hermes-router migrate` com o gateway de destino parado e inicie uma única instância. Mantenha-a ativa durante a simulação e a importação: o `migrate.mjs` usa a API HTTP e não abre a base de dados de destino.
+
+Use um diretório de trabalho por migração. Reutilize o ficheiro `--state` apenas ao repetir o mesmo bundle no mesmo destino.
 :::
 
 ## Detalhes do mapeamento de campos
@@ -99,7 +101,7 @@ Isto pressupõe a base de rácio predefinida de `$0.002 / 1K tokens`. Se a orige
 
 ### Opção A — bundle normalizado + importador (recomendada)
 
-Em produção, pare primeiro o NewAPI e exporte o SQLite real com `/tools/export-newapi.mjs` (`node export-newapi.mjs --db ./newapi.db --out ./newapi-bundle.json`). Sem `--temp-password`, o exportador gera uma palavra-passe única e conforme à política por utilizador. Com essa opção, aplica o mesmo valor a todos; tem de cumprir a política e deve ser rodado após a migração. O dry-run abaixo corre sobre esse bundle.
+Em produção, pare primeiro o NewAPI e exporte o SQLite real com [`/tools/export-newapi.mjs`](/tools/export-newapi.mjs) (`node export-newapi.mjs --db ./newapi.db --out ./newapi-bundle.json`). Sem `--temp-password`, o exportador gera uma palavra-passe única e conforme à política por utilizador. Com essa opção, aplica o mesmo valor a todos; tem de cumprir a política e deve ser rodado após a migração. O dry-run abaixo corre sobre esse bundle.
 
 Produza um bundle a partir da sua exportação. A forma do bundle está documentada no importador descarregável e no [SKILL](#skill). Depois:
 
@@ -109,16 +111,13 @@ export HERMES_ADMIN_PASSWORD='...'
 node migrate.mjs \
   --bundle ./newapi-bundle.json \
   --target http://127.0.0.1:2017 \
-  --admin-user "$HERMES_ADMIN_USER" \
-  --admin-pass "$HERMES_ADMIN_PASSWORD" \
   --dry-run
 ```
 
 Reveja o plano: contagens, linhas ignoradas, totais das carteiras, conflitos de nomes e cada normalização de URL. Depois execute sem `--dry-run`:
 
 ```bash
-node migrate.mjs --bundle ./newapi-bundle.json --target http://127.0.0.1:2017 \
-  --admin-user "$HERMES_ADMIN_USER" --admin-pass "$HERMES_ADMIN_PASSWORD"
+node migrate.mjs --bundle ./newapi-bundle.json --target http://127.0.0.1:2017
 ```
 
 Descarregue o importador: <a href="/tools/migrate.mjs"><code>/tools/migrate.mjs</code></a>. É idempotente para provedores, modelos upstream e modelos de plataforma por nome; uma nova execução ignora as linhas existentes e reporta-as. Nunca escreve na origem.
@@ -212,10 +211,10 @@ curl -sS -X POST "$BASE/api/v1/admin/users" \
   -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' \
   -d '{"username":"alice","password":"Temp#Passw0rd","email":"alice@example.com","email_verified":true}'
 
-UID=$(curl -sS "$BASE/api/v1/admin/users/by-username/alice" \
+USER_ID=$(curl -sS "$BASE/api/v1/admin/users/by-username/alice" \
   -H "Authorization: Bearer $TOKEN" | jq -r .user.id)
 
-curl -sS -X POST "$BASE/api/v1/admin/users/$UID/wallet/adjust" \
+curl -sS -X POST "$BASE/api/v1/admin/users/$USER_ID/wallet/adjust" \
   -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' \
   -d '{"amount":25.0,"memo":"newapi quota"}'
 
@@ -234,8 +233,8 @@ curl -sS -X POST "$BASE/api/v1/keys" \
 Execute estas verificações por ordem; não mude o tráfego antes de todas passarem.
 
 ```bash
-# 1. Readiness and a non-zero provider count
-curl -fsS "$BASE/ready"
+# 1. GET /ready: ready == true, provider_instances_active_total > 0
+curl -fsS "$BASE/ready" | jq -e '.ready == true and (.provider_instances_active_total > 0)'
 
 # 2. The platform model is visible
 curl -fsS "$BASE/v1/models" -H "Authorization: Bearer sk-…"

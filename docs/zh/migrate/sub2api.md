@@ -7,7 +7,7 @@ description: 把 Sub2API 的订阅账号、API 密钥、余额与渠道定价映
 
 Sub2API（`Wei-Shaw/sub2api`）与 NewAPI 形状不同。它的 **accounts** 是上游订阅凭证，**channels** 是定价分组，**subscriptions** 是有时限的权益。Hermes 有提供商、凭证、平台模型与钱包——没有 accounts、groups 或 plans。
 
-以下映射基于本仓库的 Sub2API **v0.2.27** 供体 schema（`third_party/donors/sub2api/backend/migrations/001_init.sql`、`003_subscription.sql`、`081_create_channels.sql`）。请对照你实际运行的版本复核。
+映射参考 Sub2API **v0.2.27** 的 `backend/migrations/`，请对照实际版本复核。
 
 ## 能映射什么
 
@@ -93,7 +93,9 @@ cache_price  = cache_read_price_per_token × 1,000,000
 
 ## 执行迁移
 
-本仓库**没有 Sub2API 导出器**。导入器只接收 [newapi-bundle.example.json](/examples/newapi-bundle.example.json) 形状的归一化 bundle；请按上面的映射从导出的表构造该 JSON。`--source sub2api` 只用于给证据和报告打标签，不改变导入器行为。
+本仓库**没有 Sub2API 导出器**。导入器只接收 [newapi-bundle.example.json](/examples/newapi-bundle.example.json) 形状的归一化 bundle；请按上面的映射从导出的表构造该 JSON。在 bundle 中设置 `"source": "sub2api"`。`--source sub2api` 只是备用标签，不转换数据。
+
+将[导入器](/tools/migrate.mjs)下载到当前工作目录。
 
 ```bash
 export HERMES_ADMIN_USER=gwadm
@@ -102,8 +104,6 @@ node migrate.mjs \
   --source sub2api \
   --bundle ./sub2api-bundle.json \
   --target http://127.0.0.1:2017 \
-  --admin-user "$HERMES_ADMIN_USER" \
-  --admin-pass "$HERMES_ADMIN_PASSWORD" \
   --dry-run
 ```
 
@@ -115,7 +115,7 @@ dry-run 报告与 NewAPI 路径相同的计数：提供商、凭证、上游/平
 
 ## 验证
 
-1. `GET /ready` 显示非零提供商数。
+1. `GET /ready` → HTTP 200, `ready: true`, `provider_instances_active_total > 0`.
 2. `GET /v1/models` 列出导入的平台模型。
 3. 每个平台（Anthropic、OpenAI、Gemini）各发一个金丝雀，返回 200。
 4. `/api/v1/usage/logs` 有这些调用；钱包减少。

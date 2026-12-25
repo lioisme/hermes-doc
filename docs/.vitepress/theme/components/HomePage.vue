@@ -19,9 +19,11 @@ const { lang } = useData()
 const c = computed(() => HOME[lang.value] || HOME.en)
 const href = (key: Parameters<typeof pageKey>[1]) => withBase(pageKey(lang.value as Lang, key))
 
-const docker = `docker run -d --name hermes-router \\
-  -p 2017:2017 -v hermes-router-data:/data \\
-  ghcr.io/lioisme/hermes-router:latest`
+const docker = `docker run --rm -v hermes-router-data:/data \\
+  ${SITE.docker} migrate && \\
+docker run -d --name hermes-router \\
+  -p 127.0.0.1:2017:2017 -v hermes-router-data:/data \\
+  ${SITE.docker}`
 
 const curl = `curl http://127.0.0.1:2017/v1/chat/completions \\
   -H "Authorization: Bearer sk-…" \\
@@ -29,8 +31,7 @@ const curl = `curl http://127.0.0.1:2017/v1/chat/completions \\
   -d '{"model":"my-model","messages":[{"role":"user","content":"Hello"}]}'`
 
 const ops = `curl -fsS http://127.0.0.1:2017/ready
-curl -fsS http://127.0.0.1:2017/metrics
-hermes-router migrate --db /data/hermes-router.db`
+curl -fsS http://127.0.0.1:2017/health`
 </script>
 
 <template>
@@ -52,7 +53,7 @@ hermes-router migrate --db /data/hermes-router.db`
               {{ c.ctaSecondary }} <span aria-hidden="true">↗</span>
             </a>
           </div>
-          <p class="hr-meta">{{ c.meta }}</p>
+          <p class="hr-meta">v{{ SITE.version }} · {{ c.meta }}</p>
         </div>
 
         <div class="hr-hero__visual">
@@ -181,9 +182,7 @@ hermes-router migrate --db /data/hermes-router.db`
             <span class="hr-term__label">ops</span>
             <CopyButton :text="ops" />
           </div>
-          <pre tabindex="0"><code><span class="hr-term__prompt">$</span> curl -fsS http://127.0.0.1:2017/ready
-<span class="hr-term__prompt">$</span> curl -fsS http://127.0.0.1:2017/metrics
-<span class="hr-term__prompt">$</span> hermes-router migrate --db /data/hermes-router.db</code></pre>
+          <pre tabindex="0"><code><span class="hr-term__prompt">$</span> {{ ops }}</code></pre>
           <p class="hr-term__note">/health · /ready · /metrics · offline migrate</p>
         </div>
       </div>

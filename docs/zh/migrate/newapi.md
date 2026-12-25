@@ -7,7 +7,7 @@ description: NewAPI 渠道、令牌与配额到 Hermes 提供商、密钥与 mic
 
 本指南把 NewAPI 部署迁到 Hermes Router，但不假装两边数据模型一样。排期前先读“不迁移”表：API 密钥与密码完全不能导入。
 
-映射已对照本仓库的 NewAPI 供体 schema 与 Hermes 端点清单。完整链路已于 2026-12-06 实跑：**NewAPI donor 6e40d9a6（2026-12-05；release 线 v1.0.0-rc.52）源码构建 + SQLite** → 真实管理 API → 停源 → 真实 SQLite 导出 → Hermes 导入 → 计费金丝雀。唯一替代项是上游使用了仓库自带的确定性 OpenAI 兼容 mock，因为可用第三方 key 不可用；证据中有记录。
+映射基于 NewAPI SQLite 结构（`model/channel.go`、`model/token.go`），请核对实际版本。官网 `npm run test:migration` 使用合成导入包和本地模拟上游，不启动 NewAPI，也不调用线上提供商。
 
 ## 会迁移什么
 
@@ -47,7 +47,9 @@ description: NewAPI 渠道、令牌与配额到 Hermes 提供商、密钥与 mic
 6. **检查源用户名是否符合目标策略。** 默认要求 4–7 位字母数字；可先改名，或给导入器加 `--relax-settings`（把上限放宽到 64 并允许自由字符集）。
 
 ::: danger 不要让两个写者指向同一个 Hermes 数据库
-网关与迁移脚本不能同时写。对维护实例跑脚本，或在脚本运行期间停掉网关；单写者租约本来也会拒绝第二个进程。
+先在目标网关停机时运行 `hermes-router migrate`，再启动一个实例。预演和正式导入期间都要保持该实例运行：`migrate.mjs` 只调用网关的 HTTP API，不直接打开目标数据库。
+
+每次迁移使用独立工作目录；仅在对同一目标重跑同一 bundle 时复用原 `--state` 文件。
 :::
 
 ## 字段映射细节
@@ -117,16 +119,13 @@ export HERMES_ADMIN_PASSWORD='...'
 node migrate.mjs \
   --bundle ./newapi-bundle.json \
   --target http://127.0.0.1:2017 \
-  --admin-user "$HERMES_ADMIN_USER" \
-  --admin-pass "$HERMES_ADMIN_PASSWORD" \
   --dry-run
 ```
 
 检查计划：数量、跳过行、钱包总额、名称冲突、每个 URL 归一化。确认后去掉 `--dry-run`：
 
 ```bash
-node migrate.mjs --bundle ./newapi-bundle.json --target http://127.0.0.1:2017 \
-  --admin-user "$HERMES_ADMIN_USER" --admin-pass "$HERMES_ADMIN_PASSWORD"
+node migrate.mjs --bundle ./newapi-bundle.json --target http://127.0.0.1:2017
 ```
 
 下载导入器：<a href="/tools/migrate.mjs"><code>/tools/migrate.mjs</code></a>。它对提供商、上游模型与平台模型按名称幂等；重跑会跳过已有行并报告。它绝不写源站。
@@ -220,10 +219,10 @@ curl -sS -X POST "$BASE/api/v1/admin/users" \
   -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' \
   -d '{"username":"alice","password":"Temp#Passw0rd","email":"alice@example.com","email_verified":true}'
 
-UID=$(curl -sS "$BASE/api/v1/admin/users/by-username/alice" \
+USER_ID=$(curl -sS "$BASE/api/v1/admin/users/by-username/alice" \
   -H "Authorization: Bearer $TOKEN" | jq -r .user.id)
 
-curl -sS -X POST "$BASE/api/v1/admin/users/$UID/wallet/adjust" \
+curl -sS -X POST "$BASE/api/v1/admin/users/$USER_ID/wallet/adjust" \
   -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' \
   -d '{"amount":25.0,"memo":"newapi quota"}'
 
@@ -242,8 +241,8 @@ curl -sS -X POST "$BASE/api/v1/keys" \
 按顺序跑，全部通过前不要切流量。
 
 ```bash
-# 1. 就绪与提供商数非零
-curl -fsS "$BASE/ready"
+# 1. GET /ready: ready == true, provider_instances_active_total > 0
+curl -fsS "$BASE/ready" | jq -e '.ready == true and (.provider_instances_active_total > 0)'
 
 # 2. 平台模型可见
 curl -fsS "$BASE/v1/models" -H "Authorization: Bearer sk-…"
@@ -265,8 +264,6 @@ curl -fsS "$BASE/v1beta/models/gpt-4o-mini:generateContent" -H "x-goog-api-key: 
   -H 'content-type: application/json' \
   -d '{"contents":[{"role":"user","parts":[{"text":"ping"}]}]}'
 ```
-
-**实测记录（2026-12-06）。** NewAPI donor 6e40d9a6（2026-12-05；release 线 v1.0.0-rc.52）源码构建 + SQLite：1 个渠道（`public-model → mock-chat`）、1 个用户配额 `5,000,000`（=$10）、1 个令牌 `newapi-token-1`。导出得到 1 个提供商、1 个平台模型、1 条分流腿、1 个迁移用户（root 跳过，令牌只报告重发）。Hermes 导入后 `POST /v1/chat/completions` 返回 200（`mock ok`）；用量 120+30=150 tokens；list/quote/paid 均为 **$0.00018**，结算状态 `user_paid`；钱包 **$10 → $9.99982**；dry-run 重跑 **0** 新增。上游为确定性 mock；源实例、数据库、导出、导入与计费链路都是真实的。证据：`private/evidence/migration-newapi-2026-12-06.json`。
 
 ## 切换与回滚
 

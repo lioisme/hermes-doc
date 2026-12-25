@@ -31,6 +31,20 @@ Hermes Router は設定を次の順序で読みます。
 ./hermes-router --db /data/hermes-router.db --bind 127.0.0.1 --port 2017
 ```
 
+## コンソールの別ホスト配信
+
+内蔵時は `VITE_API_BASE_URL` を設定せず同一オリジンを使います。**0.0.4** を静的配信する場合はビルド時にゲートウェイのオリジンを一つ（例：`https://api.example.com`）指定します。ゲートウェイ側の例：
+
+```dotenv
+HERMES_ROUTER_PUBLIC_BASE_URL=https://api.example.com
+HERMES_ROUTER_CONSOLE_BASE_URL=https://console.example.com
+HERMES_ROUTER_CORS_ALLOWED_ORIGINS=https://console.example.com,https://ops.example.com
+```
+
+CORS はカンマ区切りのコンソールのオリジン（スキーム、ホスト、ポート）に完全一致します。パスやワイルドカードは不可、プリフライトの有効期間は 600 秒です。`HERMES_ROUTER_CONSOLE_BASE_URL` は OAuth・決済後のブラウザーの戻り先で、CORS は有効にしません。
+
+**開発版のみ：** `VITE_API_BASE_URL` に同じデプロイの信頼済みオリジンだけを優先順にカンマ区切りで指定できます。匿名で `/ready` を確認し、最初に成功して JSON の `ready: true` を返す候補を選びます。利用者は接続先を変更できません。障害時の再試行は安全な読み取りのみで、書き込みは再送しません。
+
 ## 環境変数
 
 通常のデプロイで重要なキーです。コメント付きの完全な一覧はリポジトリの `.env.example` にあります。
@@ -93,7 +107,7 @@ PORT=2018 ./hermes-router --port 2019
 プロバイダーインスタンスは `config.proxy_url` で egress プロキシを持てます。`config` には保存されず、`provider_instances.proxy_url_cipher` に封入され（AAD は行 id に束縛）、`proxy_url_hint`（`scheme://host:port`）と `has_proxy_url` のみ返されます。`GET /api/v1/admin/provider-instances/{id}/proxy-url/reveal` は平文を返し監査イベントを記録します。ドライバーは `egress_proxy_allowed` を宣言する必要があります。
 
 - `http://`、`https://`、`socks5://`、`socks5h://` はドライバー HTTP スタックへ渡されます。
-- `vless://` リンク（REALITY と Vision 対応、`X25519MLKEM768` ハイブリッド鍵共有）はプロセス内ループバック SOCKS5 ブリッジが終端し、初回使用時に遅延起動します。
+- `vless://` は初回使用時にプロセス内のループバック SOCKS5 ブリッジを起動し、TCP 宛てに接続します。トランスポートは RAW/TCP または WebSocket（`ws`）、保護方式は `none`、`tls`、`reality` です。REALITY は `sni` と `pbk` が必須で `sid` は任意、`pqv` は非対応です。Vision（`xtls-rprx-vision` または `xtls-rprx-vision-udp443`）は RAW/TCP 上の TLS 1.3 または REALITY に限定され、WebSocket や UDP には対応しません。
 - 不正または未対応の値は `proxy_misconfigured` または `proxy_unsupported` で fail-closed し、ゲートウェイが黙って直接接続することはありません。
 
 ## ヘルスと可観測性
@@ -104,6 +118,8 @@ PORT=2018 ./hermes-router --port 2019
 | `GET /ready` | なし | 実際のデータベース往復。データベースが利用不可またはビジーなら `503`。マスターシークレットの劣化も報告。 |
 | `GET /metrics` | ループバックまたはトークン | Prometheus テキスト形式。 |
 | `GET /api/v1/public/config` | なし | 公開機能スイッチ。 |
+
+`/health` は生存確認用です。準備完了と判定するには `GET /ready` の成功と JSON の `ready: true` の両方が必要です。使用量の書き込み処理が停止すると HTTP 200 でも `ready: false` になり得ます。
 
 コンテナやロードバランサーのチェックにはレディネスのエンドポイントを使ってください。ライブネスはプロバイダー数クエリが失敗しても 200 を返すため、データベースの一時的な問題で回復可能なプロセスが再起動されません。
 

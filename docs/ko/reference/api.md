@@ -41,7 +41,7 @@ description: 인그레스 엔드포인트, 인증 헤더, 오류 응답 형식, 
 | `x-goog-api-key: …` | JWT 또는 `sk-` 키 |
 | `?key=…` | Gemini 호환. 값이 접근 로그에 남을 수 있으므로 헤더 사용 권장 |
 
-`sk-` 키는 `/v1/*`와 GatewayAuth를 쓰는 사용량/카탈로그 경로에서 허용됩니다. 계정과 관리 경로에는 JWT가 필요합니다. 모든 응답에는 `x-request-id`가 붙으며 사용량과 의사결정 뷰를 연결할 수 있습니다.
+`sk-` 키는 `/v1/*`, `/v1beta/*`와 GatewayAuth를 쓰는 사용량/카탈로그 경로에서 허용됩니다. 계정과 관리 경로에는 JWT가 필요합니다. 모든 응답에는 `x-request-id`가 붙으며 사용량과 의사결정 뷰를 연결할 수 있습니다.
 
 ## 오류 응답 형식
 
@@ -115,6 +115,16 @@ Gemini 스트리밍/비스트리밍 오류는 모두 Google RPC 응답 형식을
 | `POST /api/v1/keys` | 사용자 API 키 생성(사용자 본인의 JWT만). 접두사 기본값 `sk`(`api_key_prefix`). |
 | `POST /api/v1/admin/backup` | 일관된 SQLite 스냅샷 다운로드. |
 | `GET /health`, `GET /ready`, `GET /metrics` | 운영 표면. |
+
+`/health`는 생존 확인용입니다. 준비 상태는 `GET /ready` 성공과 JSON의 `ready: true`를 함께 확인하세요. 사용량 기록기가 멈추면 HTTP 200이어도 `ready: false`일 수 있습니다.
+
+## 목록 알림(개발 버전, 0.0.4 미포함)
+
+- `GET /api/v1/events/{topic}`
+- `GET /api/v1/admin/events/{topic}`
+- `topic`: `calls`, `wallet`, `credentials`
+
+내 목록은 `Authorization: Bearer <JWT>`, 관리 목록은 관리자 JWT로 인증합니다. 관리용 `credentials`에서만 선택적으로 `instance_uid`로 필터링합니다. SSE의 `ready`와 `change`는 최소한의 알림입니다. 해당 목록만 다시 조회하고 상세는 갱신하지 않습니다. 전체 레코드나 추론 토큰은 보내지 않습니다.
 
 폐기된 `POST /api/v1/admin/channels` 경로는 `405`를 반환합니다. 새 작업에는 `provider-instances`를 사용하세요. 레거시 `channels` 엔드포인트는 채널 ID 일괄 작업과 상태 스냅샷에 남아 있습니다.
 

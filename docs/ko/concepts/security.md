@@ -13,11 +13,13 @@ description: JWT 세션, 사용자별 API 키, 암호화된 업스트림 자격 
 |---|---|---|
 | JWT 액세스 토큰 | 콘솔, 계정 API, 게이트웨이 추론 | 짧음(기본 15분), HS256 서명, `user_sessions` 행을 가리키는 `sid` 포함. |
 | 리프레시 토큰 | `/api/v1/auth/refresh` | 기본 7일. 리프레시가 저장된 `jti`를 회전하며 세션은 개별 취소, 로그아웃, `revoke-all`로 취소합니다. |
-| API 키 | `/v1/*` 및 usage/catalog 게이트웨이 라우트(GatewayAuth) | 사용자별. 소유자는 나중에 전체 값 공개 가능. 접두사 기본 `sk`. |
+| API 키 | `/v1/*`, `/v1beta/*` 및 usage/catalog 게이트웨이 라우트(GatewayAuth) | 사용자별. 소유자는 나중에 전체 값 공개 가능. 접두사 기본 `sk`. |
 | `x-api-key` | 모든 게이트웨이 입구 | Anthropic SDK 스타일; 같은 인증 체인. |
 | `x-goog-api-key` | 모든 게이트웨이 입구 | Gemini SDK 스타일; 같은 인증 체인. |
 
 API 키는 키, 지갑, 관리 리소스를 관리할 수 없습니다. 관리 호출은 JWT가 필요합니다.
+
+모든 후보 게이트웨이가 세션 토큰을 받을 수 있습니다. 같은 배포의 신뢰할 수 있는 HTTPS 출처만 사용하세요. 복귀 URL이 아니라 `HERMES_ROUTER_CORS_ALLOWED_ORIGINS`에 콘솔 출처를 정확히 지정하세요. VLESS 제한과 분리 배포는 [설정](../guide/configure.md)을 참고하세요.
 
 JWT는 사용자 레코드, 활성 플래그, `token_version`, 그리고 `sid`가 가리키는 `user_sessions` 행으로 검증됩니다. 취소되었거나 만료된 세션 행은 토큰을 즉시 거부합니다. 비밀번호 변경, 사용자 비활성화, 세션 취소는 기존 액세스 토큰을 다음 요청 시 무효화합니다.
 

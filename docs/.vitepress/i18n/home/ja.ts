@@ -7,7 +7,7 @@ export const ja: HomeCopy = {
   lead: 'Hermes Router は 22 の同梱プロバイダードライバー（24 登録名：5 つのファーストパーティと 17 の公開ベンダードライバー）の前に、ひとつの OpenAI 互換 API を置きます。回避できないウォレット決済、ユーザー別の API キー、監査できるルーティングを備えています。Rust 製の単一バイナリで、コンソールも同梱です。',
   ctaPrimary: '5 分で始める',
   ctaSecondary: 'ライブデモを開く',
-  meta: 'v0.0.4 · AGPL-3.0-only · Linux · macOS · Windows · Android',
+  meta: 'AGPL-3.0-only · Linux · macOS · Windows · Android',
   diagram: {
     clients: ['OpenAI SDK', 'Claude Code', 'Gemini SDK', 'Codex'],
     providers: ['OpenAI', 'Anthropic', 'Gemini', 'DeepSeek', 'Moonshot', 'Custom'],
@@ -152,10 +152,10 @@ export const ja: HomeCopy = {
     title: '科学実験ではなく、サーバーとして振る舞う。',
     lead: '1 プロセス、1 データディレクトリ、サポートされる 1 インスタンス。バックアップ、ヘルスチェック、マイグレーションは儀式ではなくコマンドです。',
     points: [
-      { title: '/health と /ready', body: 'ライブネスは静的。レディネスは実際にデータベースへ往復します。' },
+      { title: '/health と /ready', body: '/health は生存確認用。配信前に /ready の ready: true を確認します。' },
       { title: '/metrics の Prometheus', body: '既定ではループバックのみ。公開時はトークンで保護。' },
       { title: 'SQLite、単一ライター', body: 'WAL、ビジー待機、ファイルリースが 2 人目のライターを止めます。' },
-      { title: 'オフラインのスキーママイグレーション', body: 'hermes-router migrate は既存データベースを提供開始前にアップグレードします。' },
+      { title: 'オフラインのスキーママイグレーション', body: '初回起動前とスキーマ変更時に hermes-router migrate を実行します。' },
       { title: '意味のあるバックアップ', body: 'データベースとマスターキーは別々の責務です。' },
     ],
     link: '運用と監視',
@@ -180,10 +180,10 @@ export const ja: HomeCopy = {
   },
   migrate: {
     kicker: '移行',
-    title: 'キー、クォータ、モデルをそのまま持っていく。',
+    title: 'モデルと残高を移行し、API キーは再発行。',
     lead: 'マッピング表、ドライランインポーター、DNS を切り替える前のカナリアリクエスト。',
     cards: [
-      { title: 'NewAPI から', body: 'チャネル、トークン、クォータ → プロバイダー、キー、micro-USD ウォレット。スクリプト付き。', link: 'NewAPI から移行' },
+      { title: 'NewAPI から', body: 'プロバイダーと残高を移行し、API キーを新規発行します。', link: 'NewAPI から移行' },
       { title: 'Sub2API から', body: 'サブスクリプションアカウント → 認証情報、権利 → ウォレット残高。制限は事前に明示。', link: 'Sub2API から移行' },
       { title: 'one-api から', body: 'NewAPI と同じ系譜。より短いチェックリストでマッピングを再利用。', link: 'one-api から移行' },
     ],
@@ -193,7 +193,7 @@ export const ja: HomeCopy = {
     title: '5 分でひとつのリクエスト。',
     lead: '設定ファイルは不要です。最初のアカウントが管理者になります。',
     steps: [
-      { title: '起動する', body: 'コンテナ 1 つ、ボリューム 1 つ、ポート 2017。' },
+      { title: '起動する', body: 'migrate で初期化し、ポート 2017 で起動します。' },
       { title: 'ルートを作る', body: 'プロバイダー → 上流モデル → プラットフォームモデル → キー。' },
       { title: '呼び出す', body: '任意の OpenAI SDK。モデル名はあなたのものです。' },
     ],

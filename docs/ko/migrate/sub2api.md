@@ -7,7 +7,7 @@ description: Sub2API 구독 계정, API 키, 잔액, 채널 가격을 Hermes Rou
 
 Sub2API(`Wei-Shaw/sub2api`)는 NewAPI와 모양이 다릅니다. **계정**은 업스트림 구독 자격 증명이고, **채널**은 가격 그룹이며, **구독**은 기간이 정해진 권리입니다. Hermes에는 공급자, 자격 증명, 플랫폼 모델, 지갑이 있으며 계정, 그룹, 플랜은 없습니다.
 
-아래 매핑은 이 저장소에 포함된 Sub2API 스키마 사본의 **v0.2.27** 버전(`third_party/donors/sub2api/backend/migrations/001_init.sql`, `003_subscription.sql`, `081_create_channels.sql`)을 기준으로 합니다. 실제로 실행하는 버전에 대해 검증하세요.
+Sub2API **v0.2.27**의 `backend/migrations/`를 참고했습니다. 실제 버전과 대조하세요.
 
 ## 매핑되는 것
 
@@ -93,17 +93,17 @@ cache_price  = cache_read_price_per_token × 1,000,000
 
 ## 마이그레이션 실행
 
-이 저장소에는 **Sub2API 내보내기가 없습니다**. 임포터는 [newapi-bundle.example.json](/examples/newapi-bundle.example.json) 형태의 정규화 번들만 읽습니다. 위 매핑에 따라 내보낸 테이블에서 그 JSON을 만드세요. `--source sub2api`는 증거와 보고서 라벨일 뿐이며 임포터 동작을 바꾸지 않습니다.
+이 저장소에는 **Sub2API 내보내기가 없습니다**. 임포터는 [newapi-bundle.example.json](/examples/newapi-bundle.example.json) 형태의 정규화 번들만 읽습니다. 위 매핑에 따라 내보낸 테이블에서 그 JSON을 만드세요. 번들에 `"source": "sub2api"`를 지정하세요. `--source sub2api`는 예비 라벨일 뿐 데이터를 변환하지 않습니다.
+
+[임포터](/tools/migrate.mjs)를 작업 디렉터리에 내려받으세요.
 
 ```bash
 export HERMES_ADMIN_USER=gwadm
 export HERMES_ADMIN_PASSWORD='...'
-node scripts/migrate.mjs \
+node migrate.mjs \
   --source sub2api \
   --bundle ./sub2api-bundle.json \
   --target http://127.0.0.1:2017 \
-  --admin-user "$HERMES_ADMIN_USER" \
-  --admin-pass "$HERMES_ADMIN_PASSWORD" \
   --dry-run
 ```
 
@@ -115,7 +115,7 @@ node scripts/migrate.mjs \
 
 ## 검증
 
-1. `GET /ready`가 0이 아닌 공급자 수를 보여줍니다.
+1. `GET /ready` → HTTP 200, `ready: true`, `provider_instances_active_total > 0`.
 2. `GET /v1/models`에 가져온 플랫폼 모델이 나열됩니다.
 3. 플랫폼(Anthropic, OpenAI, Gemini)별 카나리 호출이 200을 반환합니다.
 4. `/api/v1/usage/logs`에 호출이 보이고 지갑이 줄어듭니다.

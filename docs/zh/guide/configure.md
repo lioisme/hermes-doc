@@ -31,6 +31,20 @@ Hermes Router 按一个顺序读配置：
 ./hermes-router --db /data/hermes-router.db --bind 127.0.0.1 --port 2017
 ```
 
+## 控制台分离部署
+
+内嵌控制台不设 `VITE_API_BASE_URL`，默认同源。**0.0.4** 静态部署构建时填一个网关 origin，如 `https://api.example.com`。网关侧示例：
+
+```dotenv
+HERMES_ROUTER_PUBLIC_BASE_URL=https://api.example.com
+HERMES_ROUTER_CONSOLE_BASE_URL=https://console.example.com
+HERMES_ROUTER_CORS_ALLOWED_ORIGINS=https://console.example.com,https://ops.example.com
+```
+
+CORS 按协议、主机和端口精确匹配控制台来源，多个 origin 用逗号分隔，不含路径或通配符；预检缓存 600 秒。`HERMES_ROUTER_CONSOLE_BASE_URL` 只指定 OAuth 和支付后的浏览器回跳地址，不开启 CORS。
+
+**仅开发版：** `VITE_API_BASE_URL` 可按顺序填多个逗号分隔的候选，仅限同一部署的可信 origin。控制台先匿名探测 `/ready`，选择首个成功且 JSON 为 `ready: true` 的地址。用户不能改址；故障时仅可重试安全读取，不重放写请求。
+
 ## 环境变量
 
 以下是正常部署需要关心的键。完整清单与注释见仓库的 `.env.example`。
@@ -93,7 +107,7 @@ PORT=2018 ./hermes-router --port 2019
 提供商实例可在 `config.proxy_url` 携带出网代理。它从不存进 `config`：密封进 `provider_instances.proxy_url_cipher`（AAD 绑定行 id），只返回 `proxy_url_hint`（`scheme://host:port`）与 `has_proxy_url`。`GET /api/v1/admin/provider-instances/{id}/proxy-url/reveal` 返回明文并记录审计事件。驱动必须声明 `egress_proxy_allowed`。
 
 - `http://`、`https://`、`socks5://`、`socks5h://` 传给驱动 HTTP 栈。
-- `vless://` 链接（支持 REALITY 与 Vision；`X25519MLKEM768` 混合密钥共享）由进程内回环 SOCKS5 桥承载，首次使用时懒启动。
+- `vless://` 通过按需启动的进程内回环 SOCKS5 桥连接 TCP 目标。传输为 RAW/TCP 或 WebSocket（`ws`），安全模式为 `none`、`tls` 或 `reality`。REALITY 必填 `sni` 与 `pbk`，`sid` 可选，不支持 `pqv`。Vision（`xtls-rprx-vision` 或 `xtls-rprx-vision-udp443`）仅支持 RAW/TCP 上的 TLS 1.3 或 REALITY，不支持 WebSocket；后缀不表示支持 UDP。
 - 非法或不支持的值以 `proxy_misconfigured` 或 `proxy_unsupported` fail-closed；网关绝不静默直连。
 
 ## 健康与可观测性
@@ -104,6 +118,8 @@ PORT=2018 ./hermes-router --port 2019
 | `GET /ready` | 无 | 真实数据库往返；数据库不可用或忙时返回 `503`。还会报告主密钥降级。 |
 | `GET /metrics` | 环回或 token | Prometheus 文本格式。 |
 | `GET /api/v1/public/config` | 无 | 公开功能开关。 |
+
+`/health` 仅检查存活。就绪须同时满足 `GET /ready` 成功且 JSON 中 `ready: true`；用量写入器停止时可能返回 HTTP 200 和 `ready: false`。
 
 容器或负载均衡检查用 `/ready`。存活检查在提供商计数查询失败时仍返回 200，避免数据库抖动导致一个本可自愈的进程被重启。
 

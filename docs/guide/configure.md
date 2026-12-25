@@ -31,6 +31,20 @@ The config file is JSON with optional `jwt_secret` and `channel_secret` keys; en
 ./hermes-router --db /data/hermes-router.db --bind 127.0.0.1 --port 2017
 ```
 
+## Separate console
+
+With the embedded console, leave `VITE_API_BASE_URL` unset for same-origin requests. For a static **0.0.4** build, set it to one gateway origin, e.g. `https://api.example.com`. On the gateway:
+
+```dotenv
+HERMES_ROUTER_PUBLIC_BASE_URL=https://api.example.com
+HERMES_ROUTER_CONSOLE_BASE_URL=https://console.example.com
+HERMES_ROUTER_CORS_ALLOWED_ORIGINS=https://console.example.com,https://ops.example.com
+```
+
+CORS matches exact console origins (scheme, host, port), comma-separated without paths or wildcards. Preflight max-age is 600 s. `HERMES_ROUTER_CONSOLE_BASE_URL` sets one OAuth/payment browser return destination; it does not enable CORS.
+
+**Development only:** `VITE_API_BASE_URL` accepts an ordered comma-separated list of trusted origins of the same deployment. The console probes `/ready` anonymously and selects the first successful JSON `ready: true`. Users cannot change the address. On failure only safe reads can be retried; writes are never replayed.
+
 ## Environment variables
 
 These are the keys that matter for a normal deployment. The complete list, with comments, is in the repository’s `.env.example`.
@@ -97,6 +111,8 @@ Do not treat this directory as a cache. Deleting it removes the users, calls, wa
 | `GET /metrics` | loopback or token | Prometheus text format. |
 | `GET /api/v1/public/config` | none | Public feature switches. |
 
+Use `/health` for liveness only. For readiness, require a successful `GET /ready` and JSON `ready: true`: a stopped usage writer can produce HTTP 200 with `ready: false`.
+
 Readiness is the endpoint to put in a container or load-balancer check. Liveness stays 200 even when its provider-count query fails, so a database hiccup does not restart a process that can recover.
 
 ## Provider egress proxy
@@ -104,7 +120,7 @@ Readiness is the endpoint to put in a container or load-balancer check. Liveness
 A provider instance may carry an egress proxy as `config.proxy_url`. It is never stored in `config`: it is sealed into `provider_instances.proxy_url_cipher` (AAD bound to the row id) and exposed only as `proxy_url_hint` (`scheme://host:port`) plus `has_proxy_url`. `GET /api/v1/admin/provider-instances/{id}/proxy-url/reveal` returns the plaintext and records an audit event. The driver must declare `egress_proxy_allowed`.
 
 - `http://`, `https://`, `socks5://`, `socks5h://` are passed to the driver HTTP stack.
-- `vless://` links (REALITY and Vision supported; `X25519MLKEM768` hybrid key share) are terminated in-process by a loopback SOCKS5 bridge that starts lazily on first use.
+- `vless://` uses a lazy in-process loopback SOCKS5 bridge for TCP destinations. Transports: RAW/TCP or WebSocket (`ws`); security: `none`, `tls` or `reality`. REALITY requires `sni` and `pbk` (`sid` optional); `pqv` is unsupported. Vision (`xtls-rprx-vision` or `xtls-rprx-vision-udp443`) requires RAW/TCP with TLS 1.3 or REALITY, never WebSocket. The suffix does not enable UDP.
 - Invalid or unsupported values fail closed with `proxy_misconfigured` or `proxy_unsupported`; the gateway never silently connects directly.
 
 ## Settings that live in the console

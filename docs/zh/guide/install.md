@@ -13,7 +13,7 @@ description: Docker、八个平台的 release 二进制、Android Magisk 模块�
 docker volume create hermes-router-data
 docker run --rm -v hermes-router-data:/data ghcr.io/lioisme/hermes-router:latest migrate
 docker run -d --name hermes-router \
-  -p 2017:2017 -v hermes-router-data:/data \
+  -p 127.0.0.1:2017:2017 -v hermes-router-data:/data \
   ghcr.io/lioisme/hermes-router:latest
 ```
 
@@ -38,6 +38,7 @@ docker run -d --name hermes-router \
 ```bash
 tar xzf hermes-router-server-linux-amd64.tar.gz
 cd hermes-router-server-linux-amd64
+./hermes-router migrate
 ./hermes-router --port 2017
 ```
 
@@ -45,6 +46,7 @@ Android 上需要把 C++ 运行时加入库路径：
 
 ```bash
 cd hermes-router-server-android-arm64
+LD_LIBRARY_PATH=. ./hermes-router migrate
 LD_LIBRARY_PATH=. ./hermes-router --port 2017
 ```
 
@@ -84,6 +86,12 @@ cargo build --release -p hermes-router-server
 工作区使用 Rust `1.96.0`（由 `rust-toolchain.toml` 固定），控制台需要 Node.js `>= 22`。
 
 ## systemd 示例
+
+首次启动服务前，用服务账号建库：
+
+```bash
+sudo -u hermes /opt/hermes-router/hermes-router migrate --db /var/lib/hermes-router/hermes-router.db
+```
 
 ```ini
 [Unit]

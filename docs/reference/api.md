@@ -41,7 +41,7 @@ Model and balance views:
 | `x-goog-api-key: …` | JWT or `sk-` key |
 | `?key=…` | Gemini-compatible, but the value can appear in access logs; prefer a header |
 
-`sk-` keys are accepted on `/v1/*` and on usage/catalog routes that use GatewayAuth. Account and admin management require a JWT. Every response carries an `x-request-id` header; usage and decision views can be joined on it.
+`sk-` keys are accepted on `/v1/*`, `/v1beta/*` and on usage/catalog routes that use GatewayAuth. Account and admin management require a JWT. Every response carries an `x-request-id` header; usage and decision views can be joined on it.
 
 ## Error envelopes
 
@@ -115,6 +115,16 @@ Upstream status codes and error bodies are not passed through verbatim. The clie
 | `POST /api/v1/keys` | Create a user API key (the user’s own JWT only). The prefix defaults to `sk` (`api_key_prefix`). |
 | `POST /api/v1/admin/backup` | Download a consistent SQLite snapshot. |
 | `GET /health`, `GET /ready`, `GET /metrics` | Operations surface. |
+
+Use `/health` for liveness only. For readiness, require a successful `GET /ready` and JSON `ready: true`: a stopped usage writer can produce HTTP 200 with `ready: false`.
+
+## List notifications (development, not 0.0.4)
+
+- `GET /api/v1/events/{topic}`
+- `GET /api/v1/admin/events/{topic}`
+- `topic`: `calls`, `wallet`, `credentials`
+
+Use `Authorization: Bearer <JWT>` for your own lists or an admin JWT for admin lists. Only the admin `credentials` stream accepts an optional `instance_uid` filter. SSE `ready` and `change` events are minimal notifications: refetch the affected list, not details. They do not carry full records or inference tokens.
 
 The retired `POST /api/v1/admin/channels` path returns `405`. Use `provider-instances` for new work; the legacy `channels` endpoints remain for channel-ID batch operations and health snapshots.
 

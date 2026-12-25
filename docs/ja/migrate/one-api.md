@@ -33,17 +33,19 @@ one-api と NewAPI は同じコア概念を共有します: チャネル、ト�
 
 ## 実行する
 
-[NewAPI → オプション A](./newapi.md#option-a-normalized-bundle-importer-recommended) に従います。同梱のエクスポーターは NewAPI 専用で、常に `"source": "newapi"` を書きます。レポートに one-api の由来を残すには、バンドルの `source` を編集するか `--source one-api` を渡します（ラベルのみ）。インポーターは正規化後、one-api と NewAPI を同じに扱います。
+[NewAPI → オプション A](./newapi.md#option-a-normalized-bundle-importer-recommended)
+
+同梱のエクスポーターは NewAPI 専用で、`"source": "newapi"` を書き込みます。バンドルの `source` を `one-api` に設定します。`--source one-api` はバンドルに指定がない場合のみ有効です。
+
+[インポーター](/tools/migrate.mjs)を作業ディレクトリにダウンロードします。
 
 ```bash
 export HERMES_ADMIN_USER=gwadm
 export HERMES_ADMIN_PASSWORD='...'
-node scripts/migrate.mjs \
+node migrate.mjs \
   --source one-api \
   --bundle ./oneapi-bundle.json \
   --target http://127.0.0.1:2017 \
-  --admin-user "$HERMES_ADMIN_USER" \
-  --admin-pass "$HERMES_ADMIN_PASSWORD" \
   --dry-run
 ```
 
@@ -51,7 +53,7 @@ node scripts/migrate.mjs \
 
 NewAPI と同じチェックを使います。
 
-- `/ready` がゼロでないプロバイダー数を示す。
+- `GET /ready` → HTTP 200, `ready: true`, `provider_instances_active_total > 0`.
 - `/v1/models` にインポートした名前が含まれる。
 - チャットのカナリアが 200 を返す。
 - `/api/v1/usage/logs` に行がある。

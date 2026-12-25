@@ -89,6 +89,37 @@ function shape(value, prefix = '') {
   return prefix
 }
 
+const { SITE } = await loadTs(path.join(DOCS, '.vitepress', 'data', 'site.ts'))
+const { ROUTING_STRATEGIES, CREDENTIAL_POLICIES } = await loadTs(path.join(DOCS, '.vitepress', 'data', 'drivers.ts'))
+const llms = fs.readFileSync(path.join(DOCS, 'public', 'llms.txt'), 'utf8')
+if (/^- Version: (\S+)/m.exec(llms)?.[1] !== SITE.version) errors.push('llms.txt version differs from site.ts')
+for (const [label, names] of [['Platform model', ROUTING_STRATEGIES], ['Credential', CREDENTIAL_POLICIES]]) {
+  const expected = names.map(name => '`' + name + '`').join(', ')
+  if (!llms.includes(`${label} policies: ${expected}.`)) errors.push(`llms.txt differs from ${label} policies: ${expected}`)
+}
+const manifest = path.join(ROOT, '..', 'hermes-router', 'Cargo.toml')
+if (fs.existsSync(manifest)) {
+  const workspace = fs.readFileSync(manifest, 'utf8').split('[workspace.package]')[1]?.split('\n[')[0]
+  if (/^version\s*=\s*"([^"]+)"/m.exec(workspace)?.[1] !== SITE.version) errors.push('site.ts version differs from hermes-router')
+}
+for (const { dir, key } of LOCALES) {
+  for (const [page, markers] of Object.entries({
+    'guide/what-is-hermes-router': [SITE.version],
+    'reference/faq': [SITE.version],
+    'guide/quickstart': ['migrate', 'ready: true', '/health'],
+    'guide/configure': [SITE.version, 'VITE_API_BASE_URL', 'HERMES_ROUTER_CORS_ALLOWED_ORIGINS', 'HERMES_ROUTER_CONSOLE_BASE_URL', '600', 'pqv', 'xtls-rprx-vision'],
+    'guide/clients': ['/api/v1', '/v1beta', '/models'],
+    'migrate/newapi': ['hermes-router migrate', 'node migrate.mjs', 'node export-newapi.mjs', '.ready == true', 'provider_instances_active_total > 0'],
+    'migrate/one-api': ['node migrate.mjs', 'ready: true', 'provider_instances_active_total > 0'],
+    'migrate/sub2api': ['node migrate.mjs', 'ready: true', 'provider_instances_active_total > 0'],
+    'concepts/routing': [...ROUTING_STRATEGIES, ...CREDENTIAL_POLICIES, 'capacity_busy_ttl_secs'],
+    'reference/api': [SITE.version, 'GET /api/v1/events/{topic}', 'GET /api/v1/admin/events/{topic}', 'instance_uid', 'ready: true'],
+  })) {
+    const text = fs.readFileSync(path.join(DOCS, dir, `${page}.md`), 'utf8')
+    for (const marker of markers) if (!text.includes(marker)) errors.push(`${key} ${page} missing ${marker}`)
+  }
+}
+
 try {
   const base = await loadTs(path.join(DOCS, '.vitepress', 'i18n', 'home', 'en.ts'))
   const baseShape = shape(base.en)

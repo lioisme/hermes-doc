@@ -13,7 +13,7 @@ description: Docker、8 つのターゲット向けリリースバイナリ、An
 docker volume create hermes-router-data
 docker run --rm -v hermes-router-data:/data ghcr.io/lioisme/hermes-router:latest migrate
 docker run -d --name hermes-router \
-  -p 2017:2017 -v hermes-router-data:/data \
+  -p 127.0.0.1:2017:2017 -v hermes-router-data:/data \
   ghcr.io/lioisme/hermes-router:latest
 ```
 
@@ -38,6 +38,7 @@ docker run -d --name hermes-router \
 ```bash
 tar xzf hermes-router-server-linux-amd64.tar.gz
 cd hermes-router-server-linux-amd64
+./hermes-router migrate
 ./hermes-router --port 2017
 ```
 
@@ -45,6 +46,7 @@ Android では、共有 C++ ランタイムをライブラリパスに置く必�
 
 ```bash
 cd hermes-router-server-android-arm64
+LD_LIBRARY_PATH=. ./hermes-router migrate
 LD_LIBRARY_PATH=. ./hermes-router --port 2017
 ```
 
@@ -84,6 +86,12 @@ cargo build --release -p hermes-router-server
 ワークスペースは Rust `1.96.0`（`rust-toolchain.toml` で固定）と、コンソール用に Node.js `>= 22` を使用します。
 
 ## systemd で実行する（例）
+
+サービスの初回起動前に、サービスユーザーでデータベースを作成します。
+
+```bash
+sudo -u hermes /opt/hermes-router/hermes-router migrate --db /var/lib/hermes-router/hermes-router.db
+```
 
 ```ini
 [Unit]

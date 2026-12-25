@@ -4,38 +4,37 @@ import net from 'node:net'
 import { spawn, spawnSync } from 'node:child_process'
 
 const root = path.resolve(import.meta.dirname, '..')
-const hr = path.resolve(root, '..', '..', 'rust', 'hermes-router')
-const gatewayBin = fs.existsSync(path.join(hr, 'target', 'release', 'hermes-router'))
-  ? path.join(hr, 'target', 'release', 'hermes-router')
-  : path.join(hr, 'target', 'debug', 'hermes-router')
+const hr = path.resolve(root, '..', 'hermes-router')
+const binary = process.platform === 'win32' ? 'hermes-router.exe' : 'hermes-router'
+const release = path.join(hr, 'target', 'release', binary)
+const gatewayBin = process.env.HERMES_ROUTER_SERVER_BIN
+  ? path.resolve(process.env.HERMES_ROUTER_SERVER_BIN)
+  : fs.existsSync(release) ? release : path.join(hr, 'target', 'debug', binary)
 const mockScript = path.join(hr, 'scripts', 'validation', 'mock_upstream.mjs')
-const workDir = path.join(root, 'private', 'verify')
+const importer = path.join(root, 'scripts', 'migrate.mjs')
+for (const file of [gatewayBin, mockScript, importer]) {
+  try {
+    fs.accessSync(file, file === gatewayBin ? fs.constants.X_OK : fs.constants.R_OK)
+    if (!fs.statSync(file).isFile()) throw new Error('not a regular file')
+  } catch (error) {
+    console.error(`cannot use ${file}: ${error.message}`)
+    process.exit(2)
+  }
+}
+
 const evidenceDir = path.join(root, 'private', 'evidence')
+fs.mkdirSync(evidenceDir, { recursive: true })
+const workDir = fs.mkdtempSync(path.join(evidenceDir, 'migration-'))
 const dbPath = path.join(workDir, 'hermes.db')
+const gatewayEnv = { PATH: process.env.PATH, DATABASE_URL: dbPath, HERMES_ROUTER_ENV: 'dev' }
 const admin = { username: 'gwadm', password: 'Migrate#2026' }
 const user = { username: 'miguser', password: 'Temp#Passw0rd', email: 'miguser@example.com', balanceUsd: 12.34 }
-
-fs.rmSync(workDir, { recursive: true, force: true })
-fs.mkdirSync(workDir, { recursive: true })
-fs.mkdirSync(evidenceDir, { recursive: true })
-
-if (!fs.existsSync(gatewayBin)) {
-  console.error(`missing gateway binary: ${gatewayBin}`)
-  process.exit(2)
-}
-if (!fs.existsSync(mockScript)) {
-  console.error(`missing mock upstream: ${mockScript}`)
-  process.exit(2)
-}
 
 const evidence = {
   startedAt: new Date().toISOString(),
   gateway: gatewayBin,
-  upstream: 'mock_upstream.mjs',
-  liveUpstreamAttempt: {
-    moss: 'GET /v1/models 200; chat models returned 402/403 (no usable quota)',
-    agentrouter: 'network unreachable from this host',
-  },
+  source: 'synthetic NewAPI-shaped bundle (no source database or exporter)',
+  upstream: 'local mock_upstream.mjs',
   steps: [],
   errors: [],
 }
@@ -51,7 +50,7 @@ async function waitFor(url, predicate, timeoutMs = 30000) {
   const started = Date.now()
   while (Date.now() - started < timeoutMs) {
     try {
-      const res = await fetch(url, { signal: AbortSignal.timeout(3000) })
+      const res = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(3000) })
       const text = await res.text()
       let json
       try {
@@ -86,14 +85,15 @@ async function freePort(preferred) {
   })
 }
 
-function run(script, args, env) {
-  const result = spawnSync(process.execPath, [script, ...args], {
-    cwd: root,
-    env: { ...process.env, ...env },
+function run(args, env) {
+  const result = spawnSync(process.execPath, [importer, ...args], {
+    cwd: workDir,
+    env,
     encoding: 'utf8',
     timeout: 180000,
   })
-  return { status: result.status, stdout: result.stdout, stderr: result.stderr }
+  if (result.error) throw result.error
+  return result
 }
 
 async function api(method, route, token, body) {
@@ -101,6 +101,7 @@ async function api(method, route, token, body) {
   if (token) headers.authorization = `Bearer ${token}`
   const res = await fetch(`http://127.0.0.1:${gatewayPort}${route}`, {
     method,
+    redirect: 'error',
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
     signal: AbortSignal.timeout(45000),
@@ -119,9 +120,16 @@ const gatewayPort = await freePort(20170)
 const mockPort = await freePort(25110)
 
 try {
+  const migration = spawnSync(gatewayBin, ['migrate', '--db', dbPath], {
+    cwd: workDir, env: gatewayEnv, encoding: 'utf8', timeout: 60000,
+  })
+  if (migration.error) throw migration.error
+  if (migration.status !== 0) throw new Error(`migrate failed (${migration.status}): ${migration.stderr}`)
+  evidence.steps.push({ step: 'offline migrate', status: migration.status })
+
   mock = spawn(process.execPath, [mockScript, '--port', String(mockPort), '--bind', '127.0.0.1'], {
     stdio: 'ignore',
-    cwd: workDir,
+    cwd: workDir, env: {},
   })
   await waitFor(`http://127.0.0.1:${mockPort}/models`, (res) => res.status === 200)
   evidence.steps.push({ step: 'mock upstream ready', port: mockPort })
@@ -129,9 +137,9 @@ try {
   gateway = spawn(
     gatewayBin,
     ['--db', dbPath, '--bind', '127.0.0.1', '--port', String(gatewayPort), '--public-base-url', `http://127.0.0.1:${gatewayPort}`],
-    { stdio: 'ignore', cwd: workDir, env: { ...process.env, MIMALLOC_PURGE_DELAY: '0' } },
+    { stdio: 'ignore', cwd: workDir, env: gatewayEnv },
   )
-  await waitFor(`http://127.0.0.1:${gatewayPort}/ready`, (res) => res.status === 200, 45000)
+  await waitFor(`http://127.0.0.1:${gatewayPort}/ready`, (res, json) => res.ok && json?.ready === true, 45000)
   evidence.steps.push({ step: 'gateway ready', port: gatewayPort })
 
   const register = await api('POST', '/api/v1/auth/register', null, {
@@ -139,11 +147,11 @@ try {
     password: admin.password,
     email: 'gwadm@example.com',
   })
+  if (![200, 201].includes(register.status)) throw new Error(`admin registration ${register.status}`)
   evidence.steps.push({ step: 'register admin', status: register.status })
 
   const login = await api('POST', '/api/v1/auth/login', null, admin)
   if (login.status !== 200 || !login.json?.access_token) throw new Error(`admin login ${login.status}: ${login.text.slice(0, 200)}`)
-  const adminToken = login.json.access_token
   evidence.steps.push({ step: 'admin login', status: login.status })
 
   const bundle = {
@@ -185,15 +193,16 @@ try {
   const baseArgs = ['--bundle', bundlePath, '--target', `http://127.0.0.1:${gatewayPort}`, '--admin-user', admin.username, '--state', statePath, '--out', keysPath]
   const env = { HERMES_ADMIN_PASSWORD: admin.password }
 
-  const dry1 = run(path.join(root, 'scripts', 'migrate.mjs'), [...baseArgs, '--dry-run'], env)
+  const dry1 = run([...baseArgs, '--dry-run'], env)
   if (dry1.status !== 0) throw new Error(`dry run failed: ${dry1.stderr || dry1.stdout}`)
   const plan = JSON.parse(dry1.stdout)
   evidence.dryRunBefore = plan
-  if (plan.providers !== 1 || plan.platformModels !== 1 || plan.routes !== 1 || plan.users !== 1 || plan.walletCredits !== 1) {
+  const counts = ['providers', 'credentials', 'upstreamModels', 'platformModels', 'routes', 'users', 'walletCredits', 'keys']
+  if (counts.some(key => plan[key] !== 1)) {
     throw new Error(`unexpected dry-run plan: ${dry1.stdout}`)
   }
 
-  const real = run(path.join(root, 'scripts', 'migrate.mjs'), baseArgs, env)
+  const real = run(baseArgs, env)
   if (real.status !== 0) throw new Error(`import failed: ${real.stderr || real.stdout}`)
   const imported = JSON.parse(real.stdout)
   evidence.import = imported
@@ -202,7 +211,13 @@ try {
   const keys = JSON.parse(fs.readFileSync(keysPath, 'utf8'))
   const userKey = keys[user.username]
   if (!userKey?.startsWith('sk-')) throw new Error('user key missing')
-  evidence.steps.push({ step: 'api key issued', prefix: userKey.slice(0, 7) })
+  evidence.steps.push({ step: 'api key issued', user: user.username })
+
+  const userLogin = await api('POST', '/api/v1/auth/login', null, { username: user.username, password: user.password })
+  if (userLogin.status !== 200 || !userLogin.json?.access_token) throw new Error(`user login ${userLogin.status}`)
+  const userToken = userLogin.json.access_token
+  const before = await api('GET', '/api/v1/wallet', userToken)
+  if (before.status !== 200 || before.json?.balance !== user.balanceUsd) throw new Error('initial wallet credit incorrect')
 
   const chat = await api('POST', '/v1/chat/completions', userKey, {
     model: 'mig-model',
@@ -225,27 +240,29 @@ try {
   })
   evidence.crossProtocol = { status: messages.status, type: messages.json?.type, content: messages.json?.content?.[0]?.text }
 
-  const userLogin = await api('POST', '/api/v1/auth/login', null, { username: user.username, password: user.password })
-  if (userLogin.status !== 200) throw new Error(`user login ${userLogin.status}`)
-  const userToken = userLogin.json.access_token
+  if (messages.status !== 200 || !evidence.crossProtocol.content?.includes('mock')) {
+    throw new Error(`cross-protocol canary failed: ${messages.status}`)
+  }
 
-  await sleep(1200)
-  const logs = await api('GET', '/api/v1/usage/logs?page=1&page_size=10', userToken)
-  const logRows = logs.json?.items || logs.json?.logs || logs.json?.data || []
-  const wallet = await api('GET', '/api/v1/wallet', userToken)
-  const rawBalance = wallet.json?.balance ?? wallet.json?.wallet?.balance ?? wallet.json?.balance_micros
-  const balance = Number(rawBalance) > 1000 ? Number(rawBalance) / 1_000_000 : Number(rawBalance)
-  evidence.usage = { status: logs.status, rows: logRows.length, total: logs.json?.total }
-  evidence.wallet = { status: wallet.status, rawBalance, balance }
-  if (logs.status !== 200) throw new Error(`usage ${logs.status}: ${logs.text.slice(0, 200)}`)
-  if (logRows.length === 0) throw new Error('no usage row after canary')
-  if (!(Number(balance) < user.balanceUsd)) throw new Error(`wallet did not decrease: ${balance}`)
+  const deadline = Date.now() + 10000
+  do {
+    const logs = await api('GET', '/api/v1/usage/logs?page=1&page_size=10', userToken)
+    const wallet = await api('GET', '/api/v1/wallet', userToken)
+    if (logs.status !== 200 || !Array.isArray(logs.json?.data)) throw new Error(`invalid usage response: ${logs.status}`)
+    const balance = wallet.json?.balance
+    if (wallet.status !== 200 || !Number.isFinite(balance)) throw new Error(`invalid wallet response: ${wallet.status}`)
+    evidence.usage = { rows: logs.json.data.length, total: logs.json.total }
+    evidence.wallet = { before: before.json.balance, balance }
+    if (evidence.usage.rows >= 2 && balance < before.json.balance) break
+    if (Date.now() >= deadline) throw new Error('missing canary usage or wallet debit')
+    await sleep(250)
+  } while (true)
 
-  const dry2 = run(path.join(root, 'scripts', 'migrate.mjs'), [...baseArgs, '--dry-run'], env)
+  const dry2 = run([...baseArgs, '--dry-run'], env)
   if (dry2.status !== 0) throw new Error(`second dry run failed: ${dry2.stderr || dry2.stdout}`)
   const rerun = JSON.parse(dry2.stdout)
   evidence.dryRunAfter = rerun
-  if (rerun.providers !== 0 || rerun.platformModels !== 0 || rerun.routes !== 0 || rerun.users !== 0 || rerun.walletCredits !== 0 || rerun.keys !== 0) {
+  if (counts.some(key => rerun[key] !== 0)) {
     throw new Error(`rerun is not idempotent: ${dry2.stdout}`)
   }
   if (!(rerun.skipped > 0)) throw new Error('rerun did not report skipped rows')
@@ -266,7 +283,7 @@ try {
     }
   }
   evidence.finishedAt = new Date().toISOString()
-  const file = path.join(evidenceDir, `migration-${new Date().toISOString().slice(0, 10)}.json`)
+  const file = path.join(workDir, 'result.json')
   fs.writeFileSync(file, JSON.stringify(evidence, null, 2), { mode: 0o600 })
   console.log(`evidence: ${file}`)
 }
